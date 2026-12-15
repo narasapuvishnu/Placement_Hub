@@ -302,14 +302,26 @@ const InterviewExperiences = () => {
                           <img
                             src={exp.companyLogo}
                             alt={exp.company}
-                            className="rounded-3 border p-1"
+                            className="rounded-3 border p-1 bg-white"
                             style={{ width: "42px", height: "42px", objectFit: "contain" }}
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                              if (e.currentTarget.nextSibling) {
+                                e.currentTarget.nextSibling.style.display = "flex";
+                              }
+                            }}
                           />
-                        ) : (
-                          <div className="rounded-3 bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center" style={{ width: "42px", height: "42px" }}>
-                            {exp.company?.[0]}
-                          </div>
-                        )}
+                        ) : null}
+                        <div
+                          className="rounded-3 bg-primary-subtle text-primary fw-bold align-items-center justify-content-center"
+                          style={{
+                            width: "42px",
+                            height: "42px",
+                            display: exp.companyLogo ? "none" : "flex",
+                          }}
+                        >
+                          {exp.company?.[0] || "C"}
+                        </div>
                         <div>
                           <h6 className="fw-bold text-dark mb-0">{exp.company}</h6>
                           <span className="small text-muted">{exp.role}</span>
