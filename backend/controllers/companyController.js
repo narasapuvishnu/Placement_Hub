@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Company = require("../models/Company");
 const Job = require("../models/Job");
 const Question = require("../models/Question");
+const { ensureCompaniesSeeded: ensureExpandedCompaniesSeeded } = require("../services/companySeedService");
 
 const defaultCompanies = [
   {
@@ -166,6 +167,11 @@ ensureCompaniesSeeded();
 exports.getCompanies = async (req, res) => {
   try {
     await ensureCompaniesSeeded();
+    const companyCount = await Company.countDocuments();
+    if (companyCount < 15) {
+      await ensureExpandedCompaniesSeeded();
+    }
+
     const { search, industry, difficulty } = req.query;
     let query = {};
 

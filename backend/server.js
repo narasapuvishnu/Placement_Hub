@@ -58,6 +58,8 @@ app.listen(PORT, () => {
   const { syncExternalJobs } = require("./services/jobSyncService");
   const { ensureQuestionsSeeded } = require("./services/practiceSeedService");
   const { syncInterviewStories } = require("./services/experienceSyncService");
+  const { ensureResourcesSeeded } = require("./services/resourceSeedService");
+  const { ensureCompaniesSeeded } = require("./services/companySeedService");
 
   // Run initial sync 5 seconds after server start so DB is connected
   setTimeout(async () => {
@@ -65,6 +67,8 @@ app.listen(PORT, () => {
       console.log("[AutoSync] Performing initial boot data synchronization...");
       await Promise.allSettled([
         ensureQuestionsSeeded(),
+        ensureResourcesSeeded(),
+        ensureCompaniesSeeded(),
         syncInterviewStories(),
         syncExternalJobs(),
       ]);

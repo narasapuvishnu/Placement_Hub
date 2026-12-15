@@ -1,0 +1,220 @@
+const Resource = require("../models/Resource");
+
+const curatedResources = [
+  {
+    title: "NeetCode 150 & Roadmap",
+    resourceType: "Study Guide",
+    category: "DSA",
+    description: "Structured roadmap covering arrays, two pointers, sliding window, trees, graphs, and dynamic programming with video explanations.",
+    url: "https://neetcode.io/roadmap",
+    source: "NeetCode",
+    tags: ["dsa", "roadmap", "patterns", "interview"],
+    readTime: "Self-paced",
+    featured: true,
+  },
+  {
+    title: "LeetCode Top Interview 150",
+    resourceType: "Study Guide",
+    category: "DSA",
+    description: "Curated list of 150 essential coding interview problems frequently asked at top product-based companies.",
+    url: "https://leetcode.com/studyplan/top-interview-150/",
+    source: "LeetCode",
+    tags: ["leetcode", "top-150", "coding"],
+    readTime: "4-6 weeks",
+    featured: true,
+  },
+  {
+    title: "Striver's A2Z DSA Course / Sheet",
+    resourceType: "Study Guide",
+    category: "DSA",
+    description: "Step-by-step DSA sheet from basics to advanced topics including recursion, DP, graphs, and tries.",
+    url: "https://takeuforward.org/strivers-a2z-dsa-course/strivers-a2z-dsa-course-sheet-2/",
+    source: "takeUforward",
+    tags: ["striver", "dsa", "a2z", "sheet"],
+    readTime: "Self-paced",
+    featured: true,
+  },
+  {
+    title: "CP-Algorithms (e-maxx)",
+    resourceType: "Note",
+    category: "DSA",
+    description: "In-depth articles on graph algorithms, segment trees, string matching, and number theory.",
+    url: "https://cp-algorithms.com/",
+    source: "CP-Algorithms",
+    tags: ["algorithms", "graphs", "trees", "reference"],
+    readTime: "Reference",
+  },
+  {
+    title: "GeeksforGeeks DSA Self-Paced Archive",
+    resourceType: "Link",
+    category: "DSA",
+    description: "Comprehensive topic-wise tutorials and practice problems for data structures and algorithms.",
+    url: "https://www.geeksforgeeks.org/data-structures/",
+    source: "GeeksforGeeks",
+    tags: ["gfg", "dsa", "tutorials"],
+    readTime: "Reference",
+  },
+  {
+    title: "System Design Primer",
+    resourceType: "Study Guide",
+    category: "System Design",
+    description: "Learn how to design large-scale distributed systems. Covers caching, sharding, load balancing, and CAP theorem.",
+    url: "https://github.com/donnemartin/system-design-primer",
+    source: "GitHub / Donne Martin",
+    tags: ["system design", "scalability", "hld", "architecture"],
+    readTime: "2-3 weeks",
+    featured: true,
+  },
+  {
+    title: "System Design Roadmap",
+    resourceType: "Link",
+    category: "System Design",
+    description: "Visual learning path for backend architecture, microservices, message queues, and database scaling.",
+    url: "https://roadmap.sh/system-design",
+    source: "roadmap.sh",
+    tags: ["roadmap", "system design", "backend"],
+    readTime: "15 min read",
+  },
+  {
+    title: "AWS Architecture Center",
+    resourceType: "Link",
+    category: "System Design",
+    description: "Official reference architectures, whitepapers, and best practices for cloud-native distributed systems.",
+    url: "https://aws.amazon.com/architecture/",
+    source: "AWS",
+    tags: ["cloud", "aws", "architecture"],
+    readTime: "Reference",
+  },
+  {
+    title: "LeetCode SQL 50 Study Plan",
+    resourceType: "Study Guide",
+    category: "SQL",
+    description: "50 essential SQL problems covering joins, aggregations, subqueries, and window functions.",
+    url: "https://leetcode.com/studyplan/top-sql-50/",
+    source: "LeetCode",
+    tags: ["sql", "joins", "window functions"],
+    readTime: "2 weeks",
+    featured: true,
+  },
+  {
+    title: "SQLBolt — Interactive SQL Lessons",
+    resourceType: "Link",
+    category: "SQL",
+    description: "Interactive browser-based lessons and exercises to master SQL SELECT, JOIN, GROUP BY, and subqueries.",
+    url: "https://sqlbolt.com/",
+    source: "SQLBolt",
+    tags: ["sql", "interactive", "basics"],
+    readTime: "3 hours",
+  },
+  {
+    title: "PostgreSQL Official Tutorial",
+    resourceType: "Note",
+    category: "SQL",
+    description: "Official PostgreSQL documentation covering queries, window functions, indexes, and transactions.",
+    url: "https://www.postgresql.org/docs/current/tutorial.html",
+    source: "PostgreSQL",
+    tags: ["postgresql", "sql", "indexes"],
+    readTime: "Reference",
+  },
+  {
+    title: "IndiaBIX Quantitative & Logical Aptitude",
+    resourceType: "Link",
+    category: "Aptitude",
+    description: "Practice questions with explanations for percentages, profit & loss, time & work, probability, and logical reasoning.",
+    url: "https://www.indiabix.com/",
+    source: "IndiaBIX",
+    tags: ["aptitude", "quant", "reasoning", "nqt"],
+    readTime: "Self-paced",
+    featured: true,
+  },
+  {
+    title: "HackerRank Interview Preparation Kit",
+    resourceType: "Study Guide",
+    category: "DSA",
+    description: "Curated coding challenges organized by core topics and difficulty for online assessment prep.",
+    url: "https://www.hackerrank.com/interview/interview-preparation-kit",
+    source: "HackerRank",
+    tags: ["hackerrank", "oa", "coding"],
+    readTime: "3 weeks",
+  },
+  {
+    title: "MDN Web Docs — JavaScript & Web",
+    resourceType: "Note",
+    category: "Career",
+    description: "Authoritative documentation for JavaScript, DOM, HTTP, REST APIs, and modern web standards.",
+    url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+    source: "MDN Web Docs",
+    tags: ["javascript", "web", "frontend"],
+    readTime: "Reference",
+  },
+  {
+    title: "React Official Documentation",
+    resourceType: "Note",
+    category: "Career",
+    description: "Modern React documentation covering hooks, state management, effects, and component patterns.",
+    url: "https://react.dev/learn",
+    source: "React",
+    tags: ["react", "frontend", "hooks"],
+    readTime: "Reference",
+  },
+  {
+    title: "Node.js Official Documentation",
+    resourceType: "Note",
+    category: "Career",
+    description: "Official guides on Node.js event loop, asynchronous programming, streams, and Express/REST backends.",
+    url: "https://nodejs.org/en/learn/getting-started/introduction-to-nodejs",
+    source: "Node.js",
+    tags: ["nodejs", "backend", "javascript"],
+    readTime: "Reference",
+  },
+  {
+    title: "GitHub Skills — Git & Collaboration",
+    resourceType: "Link",
+    category: "Career",
+    description: "Interactive courses on Git branching, pull requests, merge conflicts, and GitHub workflows.",
+    url: "https://skills.github.com/",
+    source: "GitHub",
+    tags: ["git", "github", "workflow"],
+    readTime: "2 hours",
+  },
+  {
+    title: "freeCodeCamp Full Stack Curriculum",
+    resourceType: "Study Guide",
+    category: "Career",
+    description: "Free interactive curriculum covering HTML, CSS, JavaScript, Python, SQL, and backend APIs.",
+    url: "https://www.freecodecamp.org/learn/",
+    source: "freeCodeCamp",
+    tags: ["fullstack", "free", "curriculum"],
+    readTime: "Self-paced",
+  },
+  {
+    title: "Microsoft Learn — Cloud & Software Engineering",
+    resourceType: "Link",
+    category: "Career",
+    description: "Free guided learning paths for Azure, DevOps, TypeScript, and software engineering fundamentals.",
+    url: "https://learn.microsoft.com/en-us/training/",
+    source: "Microsoft Learn",
+    tags: ["microsoft", "azure", "cloud"],
+    readTime: "Self-paced",
+  },
+];
+
+const ensureResourcesSeeded = async () => {
+  try {
+    let added = 0;
+    for (const item of curatedResources) {
+      const exists = await Resource.findOne({ title: item.title });
+      if (!exists) {
+        await Resource.create(item);
+        added += 1;
+      }
+    }
+    if (added > 0) {
+      console.log(`[ResourceSeed] Added ${added} curated learning resources.`);
+    }
+  } catch (err) {
+    console.error("[ResourceSeed] Error seeding resources:", err.message);
+  }
+};
+
+module.exports = { ensureResourcesSeeded, curatedResources };

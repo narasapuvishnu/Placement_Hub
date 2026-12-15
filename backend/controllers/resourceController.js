@@ -1,7 +1,13 @@
 const Resource = require("../models/Resource");
+const { ensureResourcesSeeded } = require("../services/resourceSeedService");
 
 exports.getResources = async (req, res) => {
   try {
+    const existingCount = await Resource.countDocuments();
+    if (existingCount === 0) {
+      await ensureResourcesSeeded();
+    }
+
     const { type, category, search, featured } = req.query;
     const query = {};
 
