@@ -175,7 +175,8 @@ Return a STRICT JSON response (no markdown, no preamble) adhering exactly to thi
     const completion = await groq.chat.completions.create({
       messages: [{ role: "user", content: prompt }],
       model: model,
-      temperature: 0.2,
+      temperature: 0,
+      seed: 42,
       max_tokens: 2000,
     });
 

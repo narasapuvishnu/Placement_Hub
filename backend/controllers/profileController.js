@@ -472,6 +472,14 @@ exports.analyzeMyResume = async (req, res) => {
       return res.status(400).json({ success: false, message: "Upload or paste a resume before running an ATS analysis." });
     }
 
+    // Return cached analysis if exact same resume & exact same JD were already analyzed
+    if (
+      profile.resumeAnalysis &&
+      profile.resumeAnalysis.targetJobDescription === jobDescription.trim()
+    ) {
+      return res.json({ success: true, analysis: profile.resumeAnalysis });
+    }
+
     const atsenseResult = await analyzeResumeWithAI(profile.resumeText, jobDescription.trim());
 
     const analysis = {

@@ -101,9 +101,13 @@ const matchJobsToProfile = (openJobs, profile) => {
     const titleLower = (job.title || "").toLowerCase();
     const descLower = (job.description || "").toLowerCase();
 
-    // Mandatory exclusion 2: Non-tech job for tech candidate
+    // Mandatory exclusion 2: Non-tech or foreign-language-specific job for tech candidate
+    const isNonEnglishOrForeignRole =
+      /\b(german-speaking|french-speaking|spanish-speaking|dutch-speaking|italian-speaking|produktspezialist|sachbearbeiter|kundenberater|vertrieb|deutsch)\b/i.test(titleLower);
+    if (isNonEnglishOrForeignRole) continue;
+
     const isNonTechJob =
-      /\b(writer|copywriter|content|finance manager|accountant|accounting|investor relations|marketing manager|human resources|hr executive|sales executive|telecaller)\b/i.test(titleLower) &&
+      /\b(writer|copywriter|content|finance manager|accountant|accounting|investor relations|marketing manager|human resources|hr executive|sales executive|telecaller|customer support|customer service|specialist:in)\b/i.test(titleLower) &&
       !/\b(software|developer|sde|full stack|frontend|backend|devops|data engineer|qa|cloud)\b/i.test(titleLower);
     if (isTechCandidate && isNonTechJob) continue;
 

@@ -626,47 +626,6 @@ const MockInterview = () => {
                 </div>
               </div>
 
-              {/* Dimension 2: Topics */}
-              <div className="mb-4">
-                <div className="d-flex justify-content-between align-items-center mb-2">
-                  <label className="form-label small fw-semibold mb-0">Select Topics</label>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-link text-decoration-none p-0 small"
-                    onClick={() => {
-                      if (roleTopicDefaults[selectedRole]) {
-                        setSelectedTopics(roleTopicDefaults[selectedRole]);
-                      }
-                    }}
-                  >
-                    Reset to recommended for {selectedRole}
-                  </button>
-                </div>
-                <div className="row g-2">
-                  {availableTopics.map((topic) => {
-                    const isChecked = selectedTopics.includes(topic);
-                    return (
-                      <div className="col-6 col-sm-4 col-md-3" key={topic}>
-                        <div
-                          onClick={() => toggleTopic(topic)}
-                          className={`border rounded p-2 text-center small fw-semibold user-select-none ${
-                            isChecked
-                              ? "bg-primary text-white border-primary"
-                              : "bg-light text-dark hover-border"
-                          }`}
-                          style={{ cursor: "pointer", transition: "all 0.15s ease" }}
-                        >
-                          {isChecked ? "☑ " : "☐ "} {topic}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <small className="text-muted d-block mt-2">
-                  {selectedTopics.length} topic{selectedTopics.length === 1 ? "" : "s"} selected
-                </small>
-              </div>
-
               {/* Start Interview Action */}
               <button
                 className="btn btn-primary py-2 px-4 d-flex align-items-center justify-content-center gap-2 fw-semibold w-100"

@@ -552,7 +552,10 @@ const PracticeSolve = () => {
       {/* Top Navbar Back & Position */}
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div className="d-flex align-items-center gap-3">
-          <Link to={`/practice${filterSuffix}`} className="text-decoration-none text-muted small fw-semibold">
+          <Link
+            to={`/practice${filterSuffix}`}
+            className="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1"
+          >
             ← Back to Problem List
           </Link>
           <span className="badge bg-light text-dark border">
