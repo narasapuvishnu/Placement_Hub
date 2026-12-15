@@ -6,13 +6,31 @@ const profileSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      unique: true,
     },
+    fullName: String,
+    phone: String,
     college: String,
     degree: String,
+    branch: String,
     graduationYear: Number,
+    cgpa: Number,
+    experienceLevel: {
+      type: String,
+      default: "Fresher",
+    },
+    employmentTypePreference: {
+      type: String,
+      default: "Both",
+    },
+    workModePreference: {
+      type: String,
+      default: "Any",
+    },
     skills: [String],
     preferredRoles: [String],
     preferredLocations: [String],
+    certifications: [String],
     experience: [
       {
         title: String,

@@ -1,7 +1,7 @@
 const Job = require("../models/Job");
 const JobApplication = require("../models/JobApplication");
-
 const { syncExternalJobs } = require("../services/jobSyncService");
+const { matchJobsToProfile } = require("../services/jobMatchingService");
 
 // @desc    Get all jobs with rich filtering, search and category breakdown
 // @route   GET /api/jobs
@@ -178,161 +178,75 @@ const getAllApplications = async (req, res) => {
 
 // @desc    Get smart recommended jobs tailored to user's profile and resume
 // @route   GET /api/jobs/recommended
-// @access  Private
+// @access  Private / Optional Auth
 const getRecommendedJobs = async (req, res) => {
   try {
-    const Profile = require("../models/Profile");
-    const profile = await Profile.findOne({ user: req.user._id });
-
-    const openJobs = await Job.find({ status: "Open" }).sort({ createdAt: -1 });
-
-    if (!profile) {
-      // Default to latest open jobs if user has not yet created or parsed profile
+    if (!req.user || !req.user._id) {
       return res.json({
         success: true,
-        data: openJobs.slice(0, 10).map((j) => ({
-          ...j.toObject(),
-          matchScore: 60,
-          matchedSkills: [],
-          recommendationReason: "Popular opening for upcoming batch",
-        })),
+        needsAuth: true,
+        isComplete: false,
         hasProfile: false,
+        missingFields: ["College / University", "Technical Skills", "Target Roles"],
+        data: [],
+        message: "Please sign in to discover jobs matching your profile.",
       });
     }
 
-    const candidateSkills = (profile.skills || []).map((s) => s.toLowerCase().trim());
-    const candidateRoles = (profile.preferredRoles || []).map((r) => r.toLowerCase().trim());
-    const candidateLocations = (profile.preferredLocations || []).map((l) => l.toLowerCase().trim());
-    const candidateGradYear = profile.graduationYear ? String(profile.graduationYear) : null;
-    const candidateDegree = profile.degree ? profile.degree.toLowerCase() : "";
+    const Profile = require("../models/Profile");
+    const profile = await Profile.findOne({ user: req.user._id });
 
-    // Candidate domain detection (software / tech)
-    const isTechCandidate = candidateSkills.some(s => 
-      /javascript|react|node|python|java|c\+\+|sql|express|html|css|developer|engineer|dsa|algorithms/i.test(s)
-    ) || candidateRoles.some(r => /engineer|developer|sde|full stack|backend|frontend/i.test(r)) || /b\.?tech|b\.?e|mca|bca|cs|computer/i.test(candidateDegree);
+    // Validate essential required profile details
+    const missingFields = [];
+    if (!profile || !profile.college || !profile.college.trim()) {
+      missingFields.push("College / University");
+    }
 
-    const scoredJobs = openJobs.map((job) => {
-      let score = 0;
-      const matchedSkills = [];
-      const reasons = [];
+    const candidateSkills = (profile?.skills || [])
+      .map((s) => s.toLowerCase().trim())
+      .filter(Boolean);
+    if (candidateSkills.length === 0) {
+      missingFields.push("Technical Skills");
+    }
 
-      const titleLower = (job.title || "").toLowerCase();
-      const descLower = (job.description || "").toLowerCase();
+    const candidateRoles = (profile?.preferredRoles || [])
+      .map((r) => r.toLowerCase().trim())
+      .filter(Boolean);
+    if (candidateRoles.length === 0) {
+      missingFields.push("Target Roles");
+    }
 
-      // Check if job is non-technical (e.g. freelance writer, accountant, finance manager, marketing manager)
-      const isNonTechJob = /\b(writer|copywriter|content|finance manager|accountant|accounting|investor relations|marketing manager|human resources|sales executive|telecaller)\b/i.test(titleLower) &&
-        !/\b(software|developer|sde|full stack|frontend|backend|devops|data engineer|qa|cloud)\b/i.test(titleLower);
+    // Strict validation: if incomplete, NEVER return random jobs under any circumstances
+    if (!profile || missingFields.length > 0) {
+      return res.json({
+        success: true,
+        needsAuth: false,
+        isComplete: false,
+        hasProfile: Boolean(profile),
+        missingFields,
+        data: [],
+        message: "Create your profile first to discover personalized job opportunities based on your skills, qualifications and career preferences.",
+      });
+    }
 
-      // Check if job is explicitly a software / technical role
-      const isTechJob = /\b(software|developer|engineer|sde|frontend|backend|full stack|fullstack|data engineer|cloud|devops|programmer|qa|tester|intern)\b/i.test(titleLower);
-
-      // 1. Skill Matching (Up to 55 points)
-      // Use exact equality or strict token match to prevent 'rest' matching 'rest api' or 'go' matching 'google'
-      const jobSkills = (job.skills || []).map((s) => s.toLowerCase().trim());
-      if (jobSkills.length > 0 && candidateSkills.length > 0) {
-        jobSkills.forEach((js) => {
-          // Normalize short skills
-          const isMatch = candidateSkills.some((cs) => {
-            if (js === cs) return true;
-            if (js.length > 3 && cs.includes(js)) return true;
-            if (cs.length > 3 && js.includes(cs)) return true;
-            return false;
-          });
-          if (isMatch) {
-            matchedSkills.push(js);
-          }
-        });
-
-        if (matchedSkills.length > 0) {
-          const skillRatio = matchedSkills.length / Math.max(1, jobSkills.length);
-          const skillScore = Math.round(skillRatio * 45) + Math.min(10, matchedSkills.length * 3);
-          score += Math.min(55, skillScore);
-          reasons.push(`${matchedSkills.length} skills matched (${matchedSkills.slice(0, 3).join(", ")})`);
-        }
-      }
-
-      // 2. Role Title & Domain Alignment (Up to 30 points, or severe penalty)
-      if (isTechCandidate) {
-        if (isNonTechJob) {
-          // Heavy penalty if software engineer is shown a finance/writer job
-          score -= 40;
-        } else if (isTechJob) {
-          score += 20;
-          reasons.push("Tech / SDE role matching your domain");
-        }
-      }
-
-      // Match against candidate's specific preferred roles (e.g. Full Stack, SDE, Frontend)
-      if (candidateRoles.length > 0) {
-        const preferredMatch = candidateRoles.some((cr) => {
-          const core = cr.replace(/developer|engineer|intern/gi, "").trim();
-          return titleLower.includes(cr) || (core.length > 2 && titleLower.includes(core));
-        });
-        if (preferredMatch) {
-          score += 15;
-          reasons.push("Direct match for your preferred role");
-        }
-      } else if (isTechCandidate && isTechJob) {
-        // If candidate hasn't explicitly set preferredRoles yet, default give credit for matching tech roles
-        score += 10;
-      }
-
-      // 3. Batch Year Eligibility (Up to 10 points)
-      if (candidateGradYear && Array.isArray(job.batchEligible) && job.batchEligible.length > 0) {
-        if (job.batchEligible.includes(candidateGradYear) || job.batchEligible.includes("Any Batch")) {
-          score += 10;
-          reasons.push(`Open to ${candidateGradYear} batch`);
-        }
-      }
-
-      // 4. Degree Eligibility (Up to 10 points)
-      if (candidateDegree && Array.isArray(job.degreeEligible) && job.degreeEligible.length > 0) {
-        const degreeMatch = job.degreeEligible.some(
-          (d) => candidateDegree.includes(d.toLowerCase()) || d.toLowerCase().includes("any")
-        );
-        if (degreeMatch) {
-          score += 10;
-        }
-      }
-
-      // 5. Preferred Location & Work Mode (Up to 5 points)
-      const jobLocLower = (job.location || "").toLowerCase();
-      if (candidateLocations.length > 0) {
-        const locMatch = candidateLocations.some(
-          (cl) => jobLocLower.includes(cl) || job.workMode === "Remote"
-        );
-        if (locMatch) score += 5;
-      }
-
-      // Disallow non-tech jobs with 0 matched tech skills from having high scores
-      if (isNonTechJob && matchedSkills.length === 0) {
-        score = Math.min(25, score);
-      }
-
-      // Calculate final score between 15% and 98%
-      const finalScore = Math.min(98, Math.max(15, score));
-
-      return {
-        ...job.toObject(),
-        matchScore: finalScore,
-        matchedSkills,
-        recommendationReason: reasons.slice(0, 2).join(" • ") || "General opportunity matching batch criteria",
-      };
-    });
-
-    // Sort by match score descending
-    scoredJobs.sort((a, b) => b.matchScore - a.matchScore);
-
+    const openJobs = await Job.find({ status: "Open" }).sort({ createdAt: -1 });
+    const scoredJobs = matchJobsToProfile(openJobs, profile);
 
     res.json({
       success: true,
-      data: scoredJobs,
+      needsAuth: false,
+      isComplete: true,
       hasProfile: true,
+      missingFields: [],
+      data: scoredJobs,
       profileSummary: {
         skillsCount: candidateSkills.length,
+        skills: profile.skills || [],
         preferredRoles: profile.preferredRoles || [],
         college: profile.college,
         degree: profile.degree,
+        graduationYear: profile.graduationYear,
+        preferredLocations: profile.preferredLocations || [],
       },
     });
   } catch (error) {

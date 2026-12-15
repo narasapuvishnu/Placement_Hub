@@ -1,7 +1,9 @@
 const Question = require("../models/Question");
 const Submission = require("../models/Submission");
 const User = require("../models/User");
+const Bookmark = require("../models/Bookmark");
 const { ensureQuestionsSeeded } = require("../services/practiceSeedService");
+const { executeWithJudge0 } = require("../services/codeExecutionService");
 
 // @desc    Get all questions with filters & user solve status
 // @route   GET /api/practice
@@ -77,9 +79,54 @@ exports.getQuestionById = async (req, res) => {
       }).sort({ createdAt: -1 });
     }
 
+    // Build filter-aware query for Next / Previous navigation
+    const { category, topic, difficulty, company, search } = req.query;
+    const navQuery = {};
+    if (category && category !== "All") navQuery.category = category;
+    else navQuery.category = question.category;
+    if (topic && topic !== "All") navQuery.topic = topic;
+    if (difficulty && difficulty !== "All") navQuery.difficulty = difficulty;
+    if (company && company !== "All") navQuery.companies = { $regex: new RegExp(company, "i") };
+    if (search) {
+      navQuery.$or = [
+        { title: { $regex: search, $options: "i" } },
+        { tags: { $regex: search, $options: "i" } },
+      ];
+    }
+
+    const categoryQuestions = await Question.find(navQuery)
+      .select("_id title category difficulty")
+      .sort({ createdAt: -1 });
+
+    const currentIdx = categoryQuestions.findIndex(
+      (q) => q._id.toString() === question._id.toString()
+    );
+
+    const nextQuestion =
+      currentIdx !== -1 && currentIdx < categoryQuestions.length - 1
+        ? categoryQuestions[currentIdx + 1]
+        : null;
+    const prevQuestion =
+      currentIdx > 0 ? categoryQuestions[currentIdx - 1] : null;
+
+    let bookmark = null;
+    if (req.user && req.user.id) {
+      bookmark = await Bookmark.findOne({
+        user: req.user.id,
+        itemType: "question",
+        itemId: question._id,
+      });
+    }
+
     res.json({
       question,
       lastSubmission: userSubmission,
+      nextQuestion,
+      prevQuestion,
+      currentPosition: currentIdx !== -1 ? currentIdx + 1 : 1,
+      totalQuestions: categoryQuestions.length || 1,
+      isBookmarked: Boolean(bookmark),
+      forRevision: Boolean(bookmark?.forRevision),
     });
   } catch (err) {
     console.error(err.message);
@@ -109,41 +156,43 @@ exports.submitSolution = async (req, res) => {
       });
     }
 
-    // Check if code is unmodified starter code
-    const strip = (s) =>
-      (s || "")
-        .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")
-        .replace(/#.*$/gm, "")
-        .replace(/--.*$/gm, "")
-        .replace(/\s+/g, "");
+    if (language !== "mcq" && question.category !== "Aptitude") {
+      // Check if code is unmodified starter code
+      const strip = (s) =>
+        (s || "")
+          .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")
+          .replace(/#.*$/gm, "")
+          .replace(/--.*$/gm, "")
+          .replace(/\s+/g, "");
 
-    const starter =
-      question.starterCode?.[language] ||
-      question.starterCode?.sql ||
-      question.starterCode?.javascript ||
-      "";
-    const cleanUser = strip(code);
-    const cleanStarter = strip(starter);
+      const starter =
+        question.starterCode?.[language] ||
+        question.starterCode?.sql ||
+        question.starterCode?.javascript ||
+        "";
+      const cleanUser = strip(code);
+      const cleanStarter = strip(starter);
 
-    if (cleanUser.length === 0) {
-      return res.status(400).json({
-        msg: "Submission contains only comments or whitespace. Please write your solution before submitting.",
-      });
-    }
+      if (cleanUser.length === 0) {
+        return res.status(400).json({
+          msg: "Submission contains only comments or whitespace. Please write your solution before submitting.",
+        });
+      }
 
-    if (cleanStarter.length > 0 && cleanUser === cleanStarter) {
-      return res.status(400).json({
-        msg: "Cannot submit unmodified starter template. Please implement your solution before submitting.",
-      });
-    }
+      if (cleanStarter.length > 0 && cleanUser === cleanStarter) {
+        return res.status(400).json({
+          msg: "Cannot submit unmodified starter template. Please implement your solution before submitting.",
+        });
+      }
 
-    // Empty function body check
-    const emptyFnRegex =
-      /(?:function\s*\w*\s*\([^)]*\)|=>|\)\s*\{)\s*\{\s*\}|def\s+\w+\s*\([^)]*\)\s*:\s*(?:pass|\.\.\.)?\s*$/;
-    if (emptyFnRegex.test(code.trim())) {
-      return res.status(400).json({
-        msg: "Function body is empty. Please implement the solution before submitting.",
-      });
+      // Empty function body check
+      const emptyFnRegex =
+        /(?:function\s*\w*\s*\([^)]*\)|=>|\)\s*\{)\s*\{\s*\}|def\s+\w+\s*\([^)]*\)\s*:\s*(?:pass|\.\.\.)?\s*$/;
+      if (emptyFnRegex.test(code.trim())) {
+        return res.status(400).json({
+          msg: "Function body is empty. Please implement the solution before submitting.",
+        });
+      }
     }
 
     const isAccepted = status === "Accepted";

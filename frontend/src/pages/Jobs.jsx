@@ -5,13 +5,15 @@ import { AuthContext } from "../context/AuthContext";
 
 const Jobs = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const categoryParam = searchParams.get("category") || "OFF_CAMPUS";
+  const categoryParam = searchParams.get("category") || "RECOMMENDED";
   const filterParam = searchParams.get("filter") || "ALL";
 
   const [jobs, setJobs] = useState([]);
   const [counts, setCounts] = useState({ ALL: 0, OFF_CAMPUS: 0, ON_CAMPUS: 0, INTERNSHIP: 0, RECOMMENDED: 0 });
   const [profileSummary, setProfileSummary] = useState(null);
   const [hasProfile, setHasProfile] = useState(false);
+  const [isComplete, setIsComplete] = useState(false);
+  const [missingFields, setMissingFields] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState(null);
@@ -52,9 +54,12 @@ const Jobs = () => {
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
         const res = await axios.get("/api/jobs/recommended", { headers });
         if (res.data.success) {
+          setIsComplete(Boolean(res.data.isComplete));
+          setMissingFields(res.data.missingFields || []);
+          setHasProfile(Boolean(res.data.hasProfile));
+          setProfileSummary(res.data.profileSummary || null);
+
           let recJobs = res.data.data || [];
-          setHasProfile(res.data.hasProfile);
-          setProfileSummary(res.data.profileSummary);
           
           if (workMode !== "ALL") recJobs = recJobs.filter(j => j.workMode === workMode);
           if (location !== "ALL") recJobs = recJobs.filter(j => (j.location || "").toLowerCase().includes(location.toLowerCase()));
@@ -132,22 +137,22 @@ const Jobs = () => {
     }
   };
 
-  // Handle Direct Apply
-  const handleApplyClick = async (job, e) => {
-    // Record application in DB if user is logged in
-    if (user && !appliedJobIds.has(job._id)) {
-      try {
-        await axios.post(`/api/jobs/${job._id}/apply`);
-        setAppliedJobIds((prev) => new Set([...prev, job._id]));
-      } catch (err) {
-        // Continue even if server application fails or already recorded
-      }
-    }
-
-    // Direct apply link
+  // Handle Direct Apply (opens external link without auto-marking as applied)
+  const handleApplyClick = (job) => {
     const applyTarget = job.applyUrl || job.sourceUrl;
     if (applyTarget) {
       window.open(applyTarget, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  // Explicit Mark as Applied
+  const handleMarkAsApplied = async (jobId) => {
+    if (!user || appliedJobIds.has(jobId)) return;
+    try {
+      await axios.post(`/api/jobs/${jobId}/apply`);
+      setAppliedJobIds((prev) => new Set([...prev, jobId]));
+    } catch {
+      // ignore if already recorded
     }
   };
 
@@ -208,7 +213,7 @@ const Jobs = () => {
             onClick={() => handleCategoryChange("RECOMMENDED")}
             style={categoryParam === "RECOMMENDED" ? { background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)", color: "#fff" } : {}}
           >
-            🎯 Profile Recommended
+            🎯 Personalised Jobs
             <span className="accio-category-badge">
               {categoryParam === "RECOMMENDED" ? (counts.RECOMMENDED || jobs.length || 0) : "AI"}
             </span>
@@ -287,28 +292,28 @@ const Jobs = () => {
             <div>
               <div className="d-flex align-items-center gap-2 mb-1">
                 <span className="badge bg-white text-dark fw-bold px-2 py-1 rounded-pill">
-                  🎯 AI Profile Matching
+                  🎯 Personalised Jobs
                 </span>
-                {hasProfile ? (
+                {hasProfile && isComplete ? (
                   <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill">
-                    Profile Synced ({profileSummary?.skillsCount || 0} skills detected)
+                    Profile Verified ({profileSummary?.skillsCount || 0} skills detected)
                   </span>
                 ) : (
                   <span className="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill">
-                    Profile Not Complete
+                    Profile Incomplete
                   </span>
                 )}
               </div>
-              <h5 className="fw-bold mb-1">Recommended Jobs Based on Your Profile &amp; Resume</h5>
+              <h5 className="fw-bold mb-1">Personalised Jobs Matching Your Profile</h5>
               <p className="mb-0 small opacity-90">
-                {hasProfile
-                  ? `Ranked using your parsed resume skills (${(profileSummary?.preferredRoles || []).join(", ") || "Tech Stack"}), degree eligibility, and preferred work parameters.`
-                  : "We're showing high-match tech roles. Upload or paste your resume in Resume Studio to automatically generate a tailored match profile!"}
+                {hasProfile && isComplete
+                  ? `Ranked using your verified skills (${(profileSummary?.skills || []).slice(0, 5).join(", ")}), target roles (${(profileSummary?.preferredRoles || []).join(", ") || "Tech Stack"}), and eligibility.`
+                  : "We match opportunities directly against your verified profile details. Complete your profile to unlock personalised job recommendations."}
               </p>
             </div>
             <div>
               <Link to="/resume" className="btn btn-light fw-bold btn-sm rounded-pill px-3 shadow-sm text-primary">
-                📄 {hasProfile ? "Update Resume & Profile" : "Upload Resume to Personalize"}
+                📄 {hasProfile && isComplete ? "Update Profile & Resume" : "Complete Profile in Resume Studio"}
               </Link>
             </div>
           </div>
@@ -401,24 +406,73 @@ const Jobs = () => {
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" role="status"></div>
-          <p className="mt-3 text-muted">Loading active career opportunities...</p>
+          <p className="mt-3 text-muted">Loading career opportunities...</p>
         </div>
       ) : error ? (
         <div className="alert alert-danger">{error}</div>
+      ) : categoryParam === "RECOMMENDED" && (!hasProfile || !isComplete) ? (
+        /* Profile Completion Validation Empty State */
+        <div className="card border-0 shadow-sm rounded-4 p-4 p-md-5 my-3 text-center bg-white">
+          <div
+            className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+            style={{ width: "68px", height: "68px", backgroundColor: "#fff3cd", color: "#b45309" }}
+          >
+            <span style={{ fontSize: "1.85rem" }}>📋</span>
+          </div>
+          <h3 className="h4 fw-bold text-dark mb-2">Complete Your Profile to Unlock Personalised Jobs</h3>
+          <p className="text-secondary mx-auto mb-4" style={{ maxWidth: "620px", fontSize: "0.95rem" }}>
+            PlacementHub matches opportunities directly against your verified profile details, including technical skills, target roles, education, and preferences. We do not display random jobs under any circumstances.
+          </p>
+
+          <div className="card border-warning bg-warning bg-opacity-10 p-3 mx-auto mb-4 text-start" style={{ maxWidth: "560px" }}>
+            <div className="fw-bold text-dark mb-2 small text-uppercase" style={{ letterSpacing: "0.5px" }}>
+              Required Profile Details Missing:
+            </div>
+            <div className="d-flex flex-column gap-2">
+              {(missingFields.length > 0 ? missingFields : ["College / University", "Technical Skills", "Target Roles"]).map((field) => (
+                <div key={field} className="d-flex align-items-center gap-2 small">
+                  <span className="badge bg-danger rounded-pill px-2 py-1">Missing</span>
+                  <span className="fw-semibold text-dark">{field}</span>
+                  <span className="text-muted">
+                    {field === "Technical Skills"
+                      ? "— required to match company tech stacks"
+                      : field === "Target Roles"
+                      ? "— required to match your career direction"
+                      : "— required for batch & college criteria"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Link to="/resume" className="btn btn-primary btn-lg rounded-pill px-5 fw-bold shadow-sm">
+              Complete Profile in Resume Studio →
+            </Link>
+          </div>
+        </div>
       ) : displayedJobs.length === 0 ? (
-        <div className="text-center py-5 bg-white rounded-3 border">
-          <div className="display-6 mb-3">💼</div>
+        <div className="text-center py-5 bg-white rounded-3 border my-3">
+          <div className="display-6 mb-3">{categoryParam === "RECOMMENDED" ? "🎯" : "💼"}</div>
           <h5 className="fw-bold">
-            {filterParam === "APPLIED"
+            {categoryParam === "RECOMMENDED"
+              ? "No Matching Jobs Found Right Now"
+              : filterParam === "APPLIED"
               ? "Jobs you apply to will show up here"
               : "No jobs match your selected filters"}
           </h5>
-          <p className="text-muted small">
-            {filterParam === "APPLIED"
+          <p className="text-muted small mx-auto" style={{ maxWidth: "520px" }}>
+            {categoryParam === "RECOMMENDED"
+              ? `No active openings currently match your combination of skills (${(profileSummary?.skills || []).slice(0, 4).join(", ")}) and target roles. We sync career portals daily, or you can update preferences in Resume Studio.`
+              : filterParam === "APPLIED"
               ? "Click 'Apply' on any job and it will automatically be tracked in your applied jobs tab."
               : "Try adjusting your search criteria or hit 'Sync Latest Jobs' to fetch fresh opportunities."}
           </p>
-          {filterParam === "APPLIED" ? (
+          {categoryParam === "RECOMMENDED" ? (
+            <Link to="/resume" className="btn btn-primary btn-sm rounded-pill px-4 fw-semibold mt-2">
+              Update Profile in Resume Studio
+            </Link>
+          ) : filterParam === "APPLIED" ? (
             <button
               onClick={() => handleFilterChange("ALL")}
               className="btn btn-outline-primary btn-sm mt-2"

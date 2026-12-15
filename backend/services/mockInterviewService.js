@@ -250,7 +250,7 @@ const questionBank = {
 // Generate list of questions for interview session
 async function generateInterviewQuestions({ role, experience, duration, topics }) {
   const count = duration === 15 ? 3 : duration === 45 ? 7 : 5;
-  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 
   try {
     const groq = getGroqClient();
@@ -337,7 +337,7 @@ async function evaluateAnswer({ question, topic, role, experience, userAnswer })
     };
   }
 
-  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 
   try {
     const groq = getGroqClient();
@@ -449,7 +449,7 @@ async function calculateFinalScorecard(mockInterview) {
   }
 
   // Generate detailed executive feedback via AI
-  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
   let detailedFeedback = `Candidate completed the mock interview for ${mockInterview.role} (${mockInterview.experience}). Overall score of ${overallScore}% achieved across ${answered.length} questions.`;
 
   try {

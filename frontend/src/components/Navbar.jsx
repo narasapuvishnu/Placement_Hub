@@ -64,8 +64,8 @@ const Navbar = () => {
         <div className={`collapse navbar-collapse ${navOpen ? "show" : ""}`} id="navbarNav">
           <ul className="navbar-nav ms-auto align-items-center gap-1">
             <li className="nav-item">
-              <Link className="nav-link fw-medium" to="/jobs" onClick={closeMenu}>
-                Jobs
+              <Link className="nav-link fw-medium" to="/jobs?category=RECOMMENDED" onClick={closeMenu}>
+                Personalised Jobs
               </Link>
             </li>
             <li ref={exploreRef} className={`nav-item dropdown ${exploreOpen ? "show" : ""}`}>

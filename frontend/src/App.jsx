@@ -1,8 +1,11 @@
 import React from "react";
 import { Routes, Route, Navigate, Link } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import PlacementHubChatbot from "./components/PlacementHubChatbot";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 
 import Home from "./pages/Home";
@@ -28,9 +31,12 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/jobs" element={<Jobs />} />
+          <Route path="/personalised-jobs" element={<Navigate to="/jobs?category=RECOMMENDED" replace />} />
           <Route path="/jobs/:id" element={<JobDetails />} />
           <Route path="/companies" element={<Companies />} />
           <Route path="/companies/:id" element={<CompanyDetails />} />
@@ -44,6 +50,7 @@ function App() {
           <Route path="/mock-interviews" element={<MockInterview />} />
         </Routes>
       </main>
+      <PlacementHubChatbot />
     </div>
   );
 }

@@ -17,19 +17,22 @@ import {
 import { AuthContext } from "../context/AuthContext";
 
 const emptyProfile = {
+  fullName: "",
+  phone: "",
   college: "",
   degree: "",
   graduationYear: "",
   skills: "",
   preferredRoles: "",
   preferredLocations: "",
+  certifications: "",
   github: "",
   linkedin: "",
   portfolio: "",
   resumeUrl: "",
 };
 
-const splitValues = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
+const splitValues = (value) => (value || "").split(",").map((item) => item.trim()).filter(Boolean);
 
 const ResumeStudio = () => {
   const { user } = useContext(AuthContext);
@@ -42,6 +45,7 @@ const ResumeStudio = () => {
   const [resumeText, setResumeText] = useState("");
   const [pasting, setPasting] = useState(false);
   const [analysis, setAnalysis] = useState(null);
+  const [extractionResult, setExtractionResult] = useState(null);
   const [jobDescription, setJobDescription] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -66,12 +70,15 @@ const ResumeStudio = () => {
         const profile = response.data.data;
         if (profile) {
           setForm({
+            fullName: profile.fullName || "",
+            phone: profile.phone || "",
             college: profile.college || "",
             degree: profile.degree || "",
             graduationYear: profile.graduationYear || "",
             skills: profile.skills ? profile.skills.join(", ") : "",
             preferredRoles: profile.preferredRoles ? profile.preferredRoles.join(", ") : "",
             preferredLocations: profile.preferredLocations ? profile.preferredLocations.join(", ") : "",
+            certifications: profile.certifications ? profile.certifications.join(", ") : "",
             github: profile.github || "",
             linkedin: profile.linkedin || "",
             portfolio: profile.portfolio || "",
@@ -92,10 +99,11 @@ const ResumeStudio = () => {
 
   const readiness = useMemo(() => {
     const checks = [
-      { label: "Name and contact", complete: Boolean(user?.name && user?.email) },
-      { label: "Education", complete: Boolean(form.college && form.degree && form.graduationYear) },
-      { label: "Skills", complete: splitValues(form.skills).length >= 3 },
-      { label: "Role preference", complete: splitValues(form.preferredRoles).length > 0 },
+      { label: "Name and contact", complete: Boolean((form.fullName || user?.name) && (user?.email || form.phone)) },
+      { label: "Education (College & Degree)", complete: Boolean(form.college && form.degree) },
+      { label: "Graduation Year", complete: Boolean(form.graduationYear) },
+      { label: "Technical Skills (Required)", complete: splitValues(form.skills).length >= 1 },
+      { label: "Target Roles (Required)", complete: splitValues(form.preferredRoles).length >= 1 },
       { label: "Professional link", complete: Boolean(form.github || form.linkedin || form.portfolio) },
     ];
     return { checks, complete: checks.filter((check) => check.complete).length };
@@ -119,19 +127,32 @@ const ResumeStudio = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       const extracted = response.data.extracted || {};
+      const extractedFields = response.data.extractedFields || [];
+      const unextractedFields = response.data.unextractedFields || [];
+
+      setExtractionResult({
+        extractedFields,
+        unextractedFields,
+        parsedAt: new Date(),
+      });
+
       setAnalysis(null);
       setForm((current) => ({
         ...current,
+        fullName: extracted.fullName || current.fullName,
+        phone: extracted.phone || current.phone,
         college: extracted.college || current.college,
         degree: extracted.degree || current.degree,
         graduationYear: extracted.graduationYear || current.graduationYear,
         skills: extracted.skills?.length ? extracted.skills.join(", ") : current.skills,
         preferredRoles: extracted.preferredRoles?.length ? extracted.preferredRoles.join(", ") : current.preferredRoles,
+        preferredLocations: extracted.preferredLocations?.length ? extracted.preferredLocations.join(", ") : current.preferredLocations,
+        certifications: extracted.certifications?.length ? extracted.certifications.join(", ") : current.certifications,
         github: extracted.github || current.github,
         linkedin: extracted.linkedin || current.linkedin,
         portfolio: extracted.portfolio || current.portfolio,
       }));
-      setMessage("Resume parsed and profile updated! Head to Jobs > Profile Recommended to see jobs matched to your skills.");
+      setMessage("Resume parsed successfully! Review the extracted fields below, complete missing required fields, and save your profile to unlock Personalised Jobs.");
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Could not scan that resume.");
     } finally {
@@ -155,14 +176,31 @@ const ResumeStudio = () => {
           skills: splitValues(form.skills),
           preferredRoles: splitValues(form.preferredRoles),
           preferredLocations: splitValues(form.preferredLocations),
+          certifications: splitValues(form.certifications),
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setMessage("Profile saved successfully. Your placement readiness has been updated.");
+      setMessage("Profile saved successfully! Your details are synced with Personalised Jobs recommendations.");
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Could not save your profile.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleClearProfile = async () => {
+    setForm(emptyProfile);
+    setExtractionResult(null);
+    setMessage("Skills Box, Target Roles Box, and College / University Box are now empty.");
+    const token = localStorage.getItem("token");
+    if (token) {
+      try {
+        await axios.delete("/api/profile/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch (err) {
+        console.warn("Could not delete profile on server", err);
+      }
     }
   };
 
@@ -236,19 +274,32 @@ const ResumeStudio = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       const extracted = response.data.extracted || {};
+      const extractedFields = response.data.extractedFields || [];
+      const unextractedFields = response.data.unextractedFields || [];
+
+      setExtractionResult({
+        extractedFields,
+        unextractedFields,
+        parsedAt: new Date(),
+      });
+
       setAnalysis(null);
       setForm((current) => ({
         ...current,
+        fullName: extracted.fullName || current.fullName,
+        phone: extracted.phone || current.phone,
         college: extracted.college || current.college,
         degree: extracted.degree || current.degree,
         graduationYear: extracted.graduationYear || current.graduationYear,
         skills: extracted.skills?.length ? extracted.skills.join(", ") : current.skills,
         preferredRoles: extracted.preferredRoles?.length ? extracted.preferredRoles.join(", ") : current.preferredRoles,
+        preferredLocations: extracted.preferredLocations?.length ? extracted.preferredLocations.join(", ") : current.preferredLocations,
+        certifications: extracted.certifications?.length ? extracted.certifications.join(", ") : current.certifications,
         github: extracted.github || current.github,
         linkedin: extracted.linkedin || current.linkedin,
         portfolio: extracted.portfolio || current.portfolio,
       }));
-      setMessage("Resume text saved and profile fields extracted! Check out Jobs > Profile Recommended for roles tailored to your stack.");
+      setMessage("Resume text saved and profile fields extracted! Review the extracted fields below and save your profile.");
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Could not process the pasted resume.");
     } finally {
@@ -707,15 +758,108 @@ const ResumeStudio = () => {
         </section>
       )}
 
+      {/* Extraction Status & Field Review Card */}
+      {extractionResult && (
+        <section className="card border-primary border-opacity-25 shadow-sm p-4 mb-4 bg-white rounded-3">
+          <div className="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-3 mb-3">
+            <div>
+              <div className="d-flex align-items-center gap-2 mb-1">
+                <span className="badge bg-primary text-white px-2 py-1">RESUME PARSER</span>
+                <span className="badge bg-success-subtle text-success border border-success-subtle">
+                  Extraction Complete
+                </span>
+              </div>
+              <h3 className="h5 fw-bold mb-0">Extracted Information &amp; Manual Review</h3>
+              <p className="small text-muted mb-0">
+                Information was extracted strictly from your resume text without fabricated or assumed values. Review the extracted fields below and complete any missing details before saving.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary rounded-pill px-3 mt-2 mt-md-0"
+              onClick={() => setExtractionResult(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+
+          <div className="row g-3">
+            {/* Extracted Fields */}
+            <div className="col-md-6">
+              <div className="p-3 rounded bg-success bg-opacity-10 border border-success border-opacity-25 h-100">
+                <div className="d-flex align-items-center gap-2 mb-2">
+                  <CheckCircle2 size={16} className="text-success" />
+                  <span className="fw-bold small text-success">
+                    Extracted from Resume ({extractionResult.extractedFields?.length || 0})
+                  </span>
+                </div>
+                <div className="d-flex flex-wrap gap-1">
+                  {extractionResult.extractedFields?.length > 0 ? (
+                    extractionResult.extractedFields.map((f) => (
+                      <span key={f} className="badge bg-white text-dark border small fw-normal">
+                        ✓ {f}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="small text-muted">No fields could be automatically detected from this resume.</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Missing Fields */}
+            <div className="col-md-6">
+              <div className="p-3 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25 h-100">
+                <div className="d-flex align-items-center gap-2 mb-2">
+                  <AlertTriangle size={16} className="text-warning" />
+                  <span className="fw-bold small text-dark">
+                    Fields Not Found / Require Manual Entry ({extractionResult.unextractedFields?.length || 0})
+                  </span>
+                </div>
+                <div className="d-flex flex-wrap gap-1">
+                  {extractionResult.unextractedFields?.length > 0 ? (
+                    extractionResult.unextractedFields.map((f) => (
+                      <span key={f} className="badge bg-warning-subtle text-dark border border-warning-subtle small fw-semibold">
+                        • {f}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="small text-success">All standard profile fields were detected!</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Profile Foundation & Preview Form */}
       <div className="row g-4">
         <div className="col-lg-7">
           <form className="card border shadow-sm p-4" onSubmit={handleSave}>
             <div className="d-flex justify-content-between align-items-center mb-3">
-              <h2 className="h5 fw-bold mb-0">Profile Foundation</h2>
-              <span className="badge bg-light text-dark border">Editable Profile Data</span>
+              <div>
+                <h2 className="h5 fw-bold mb-0">Profile Foundation</h2>
+                <span className="badge bg-light text-dark border">Editable Profile Data</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm rounded-pill px-3 py-1 fw-semibold"
+                onClick={handleClearProfile}
+                title="Make Skills, Target Roles, College, and all profile boxes empty"
+              >
+                Clear All Boxes
+              </button>
             </div>
             <div className="row g-3">
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Full Name</label>
+                <input className="form-control" name="fullName" value={form.fullName} onChange={handleChange} placeholder={user?.name || "Your Full Name"} />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label small fw-semibold">Phone Number</label>
+                <input className="form-control" name="phone" value={form.phone} onChange={handleChange} placeholder="+91 98765 43210" />
+              </div>
               <div className="col-md-6">
                 <label className="form-label small fw-semibold">College / University</label>
                 <input className="form-control" name="college" value={form.college} onChange={handleChange} placeholder="Your university or college" />
@@ -742,6 +886,10 @@ const ResumeStudio = () => {
                 <label className="form-label small fw-semibold">Preferred Locations</label>
                 <input className="form-control" name="preferredLocations" value={form.preferredLocations} onChange={handleChange} placeholder="Bangalore, Hyderabad, Remote" />
               </div>
+              <div className="col-12">
+                <label className="form-label small fw-semibold">Certifications (comma-separated)</label>
+                <input className="form-control" name="certifications" value={form.certifications} onChange={handleChange} placeholder="AWS Certified Cloud Practitioner, Meta React Developer" />
+              </div>
               <div className="col-md-4">
                 <label className="form-label small fw-semibold">GitHub URL</label>
                 <input className="form-control" name="github" value={form.github} onChange={handleChange} placeholder="github.com/..." />
@@ -755,9 +903,17 @@ const ResumeStudio = () => {
                 <input className="form-control" name="portfolio" value={form.portfolio} onChange={handleChange} placeholder="portfolio.dev" />
               </div>
             </div>
-            <div className="mt-4">
-              <button className="btn btn-primary px-4" type="submit" disabled={saving}>
+            <div className="mt-4 d-flex align-items-center gap-2">
+              <button className="btn btn-primary px-4 rounded-pill fw-semibold" type="submit" disabled={saving}>
                 {saving ? "Saving..." : "Save Profile"}
+              </button>
+              <button
+                className="btn btn-outline-secondary px-3 rounded-pill"
+                type="button"
+                onClick={handleClearProfile}
+                disabled={saving}
+              >
+                Clear Form
               </button>
             </div>
           </form>
@@ -767,8 +923,8 @@ const ResumeStudio = () => {
           <aside className="card border shadow-sm p-4 mb-4">
             <div className="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
               <div>
-                <h2 className="h5 fw-bold mb-1">{user?.name || "Candidate Name"}</h2>
-                <div className="small text-muted">{user?.email || "candidate@email.com"}</div>
+                <h2 className="h5 fw-bold mb-1">{form.fullName || user?.name || "Candidate Name"}</h2>
+                <div className="small text-muted">{user?.email || "candidate@email.com"}{form.phone ? ` · ${form.phone}` : ""}</div>
               </div>
               <span className="badge bg-light text-secondary border">Profile Preview</span>
             </div>
@@ -787,10 +943,24 @@ const ResumeStudio = () => {
                 <span className="small text-muted">No skills added yet.</span>
               )}
             </div>
+            {splitValues(form.certifications).length > 0 && (
+              <>
+                <h3 className="h6 fw-semibold text-dark mb-1">Certifications</h3>
+                <div className="d-flex flex-wrap gap-1 mb-3">
+                  {splitValues(form.certifications).map((cert) => (
+                    <span className="badge bg-info-subtle text-dark border" key={cert}>{cert}</span>
+                  ))}
+                </div>
+              </>
+            )}
             <h3 className="h6 fw-semibold text-dark mb-1">Links</h3>
-            <p className="small text-muted mb-0">
+            <p className="small text-muted mb-3">
               {[form.github, form.linkedin, form.portfolio].filter(Boolean).join(" · ") || "Add GitHub, LinkedIn, or portfolio."}
             </p>
+
+            <Link to="/jobs?category=RECOMMENDED" className="btn btn-outline-primary btn-sm w-100 rounded-pill fw-bold">
+              🎯 View Personalised Jobs →
+            </Link>
           </aside>
 
           <aside className="card border shadow-sm p-4">

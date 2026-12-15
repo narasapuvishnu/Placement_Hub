@@ -132,7 +132,7 @@ async function analyzeResumeWithAI(resumeText, jobDescription) {
     throw new Error("Both resume text and job description are required.");
   }
 
-  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 
   try {
     const groq = getGroqClient();
@@ -216,7 +216,7 @@ Return a STRICT JSON response (no markdown, no preamble) adhering exactly to thi
 }
 
 async function generateOptimizedResume(resumeText, jobDescription, analysisData) {
-  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 
   try {
     const groq = getGroqClient();

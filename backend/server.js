@@ -9,9 +9,26 @@ const app = express();
 connectDB(); 
 
 // Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:4173",
+  "https://placement-hub-kappa-three.vercel.app",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, true); // Allow Vercel preview deployments while keeping credentials
+    },
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
 // Basic Route
 app.get("/", (req, res) => {
@@ -30,6 +47,7 @@ app.use("/api/profile", require("./routes/profileRoutes"));
 app.use("/api/mock-interviews", require("./routes/mockInterviewRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/admin", require("./routes/adminRoutes"));
+app.use("/api/chatbot", require("./routes/chatbotRoutes"));
 
 const PORT = process.env.PORT || 5000;
 

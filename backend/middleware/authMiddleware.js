@@ -1,32 +1,51 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
+const getJwtSecret = () => {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("FATAL: JWT_SECRET environment variable is required in production.");
+  }
+  return "dev_only_jwt_secret_change_in_production";
+};
+
+const extractTokenFromRequest = (req) => {
+  if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+    return req.headers.authorization.split(" ")[1];
+  }
+  if (req.headers.cookie) {
+    const cookies = req.headers.cookie.split(";").reduce((acc, part) => {
+      const [key, ...vals] = part.trim().split("=");
+      if (key) acc[key] = decodeURIComponent(vals.join("="));
+      return acc;
+    }, {});
+    if (cookies.ph_token) return cookies.ph_token;
+  }
+  return null;
+};
+
 const protect = async (req, res, next) => {
-  let token;
-
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith("Bearer")
-  ) {
-    try {
-      // Get token from header
-      token = req.headers.authorization.split(" ")[1];
-
-      // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret");
-
-      // Get user from the token
-      req.user = await User.findById(decoded.id).select("-password");
-
-      next();
-    } catch (error) {
-      console.error(error);
-      res.status(401).json({ success: false, message: "Not authorized" });
-    }
+  const token = extractTokenFromRequest(req);
+  if (!token) {
+    return res.status(401).json({ success: false, message: "Not authorized, please sign in." });
   }
 
-  if (!token) {
-    res.status(401).json({ success: false, message: "Not authorized, no token" });
+  try {
+    const decoded = jwt.verify(token, getJwtSecret());
+    const user = await User.findById(decoded.id).select("-password -resetPasswordToken -resetPasswordExpires");
+
+    if (!user) {
+      return res.status(401).json({ success: false, message: "User account not found." });
+    }
+
+    if (typeof decoded.tv === "number" && decoded.tv !== (user.tokenVersion || 0)) {
+      return res.status(401).json({ success: false, message: "Session expired. Please sign in again." });
+    }
+
+    req.user = user;
+    return next();
+  } catch (error) {
+    return res.status(401).json({ success: false, message: "Session invalid or expired. Please sign in again." });
   }
 };
 
@@ -38,23 +57,21 @@ const admin = (req, res, next) => {
 };
 
 const optionalAuth = async (req, res, next) => {
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith("Bearer")
-  ) {
+  const token = extractTokenFromRequest(req);
+  if (token) {
     try {
-      const token = req.headers.authorization.split(" ")[1];
-      const decoded = jwt.verify(
-        token,
-        process.env.JWT_SECRET || "fallback_secret"
-      );
-      req.user = await User.findById(decoded.id).select("-password");
+      const decoded = jwt.verify(token, getJwtSecret());
+      const user = await User.findById(decoded.id).select("-password -resetPasswordToken -resetPasswordExpires");
+      if (user && (typeof decoded.tv !== "number" || decoded.tv === (user.tokenVersion || 0))) {
+        req.user = user;
+      } else {
+        req.user = null;
+      }
     } catch (error) {
-      // Token is invalid/expired, continue without user
       req.user = null;
     }
   }
   next();
 };
 
-module.exports = { protect, admin, optionalAuth };
+module.exports = { protect, admin, optionalAuth, getJwtSecret };

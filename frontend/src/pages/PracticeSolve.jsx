@@ -1,13 +1,24 @@
 import React, { useState, useEffect, useContext } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { AuthContext } from "../context/AuthContext";
 
 const PracticeSolve = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useContext(AuthContext);
 
+  const filterQueryString = searchParams.toString();
+  const filterSuffix = filterQueryString ? `?${filterQueryString}` : "";
+
   const [question, setQuestion] = useState(null);
+  const [nextQuestion, setNextQuestion] = useState(null);
+  const [prevQuestion, setPrevQuestion] = useState(null);
+  const [currentPosition, setCurrentPosition] = useState(1);
+  const [totalQuestions, setTotalQuestions] = useState(1);
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [forRevision, setForRevision] = useState(false);
   const [loading, setLoading] = useState(true);
   const [language, setLanguage] = useState("javascript");
   const [code, setCode] = useState("");
@@ -29,14 +40,22 @@ const PracticeSolve = () => {
   const fetchQuestion = async () => {
     try {
       setLoading(true);
+      setSubmissionResult(null);
       const token = localStorage.getItem("token");
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const res = await axios.get(`/api/practice/${id}`, { headers });
+      const res = await axios.get(`/api/practice/${id}${filterSuffix}`, { headers });
       const q = res.data.question;
       setQuestion(q);
       setSelectedOption(null);
       setDesignResponse({ architecture: "", dataModel: "", tradeoffs: "" });
+
+      setNextQuestion(res.data.nextQuestion || null);
+      setPrevQuestion(res.data.prevQuestion || null);
+      setCurrentPosition(res.data.currentPosition || 1);
+      setTotalQuestions(res.data.totalQuestions || 1);
+      setIsBookmarked(Boolean(res.data.isBookmarked));
+      setForRevision(Boolean(res.data.forRevision));
 
       if (q.category === "Aptitude" || q.questionType === "mcq") {
         setLanguage("mcq");
@@ -90,7 +109,7 @@ const PracticeSolve = () => {
     }
   };
 
-  const handleAssessmentSubmit = () => {
+  const handleAssessmentSubmit = async () => {
     if (question.category === "Aptitude" || question.questionType === "mcq") {
       if (selectedOption === null) {
         setSubmissionResult({
@@ -103,12 +122,33 @@ const PracticeSolve = () => {
       }
 
       const isCorrect = Number(selectedOption) === Number(question.correctOption);
+      const token = localStorage.getItem("token");
+      let streak = null;
+
+      if (isCorrect && token) {
+        try {
+          const res = await axios.post(
+            `/api/practice/${id}/submit`,
+            {
+              code: `Selected Option ${String.fromCharCode(65 + Number(selectedOption))}: ${question.options?.[selectedOption] || ""}`,
+              language: "mcq",
+              status: "Accepted",
+            },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          streak = res.data?.userStreak;
+        } catch (e) {
+          console.warn("Could not record aptitude submission", e);
+        }
+      }
+
       setSubmissionResult({
         status: isCorrect ? "Accepted" : "Wrong Answer",
         title: isCorrect ? "✓ Correct Answer" : "✗ Incorrect Answer",
+        streak,
         message: isCorrect
-          ? question.answerExplanation || "Correct. Nice work."
-          : question.answerExplanation || "Review the explanation and try another problem.",
+          ? question.answerExplanation || "Correct! Problem completed successfully."
+          : question.answerExplanation || "Review the explanation above and move to the next problem.",
         testResults: [{
           index: 1,
           input: question.description,
@@ -392,8 +432,8 @@ const PracticeSolve = () => {
       setSubmissionResult({
         status: evaluation.status,
         title: evaluation.title,
-        runtime: isPassed ? `${Math.floor(Math.random() * 40) + 15} ms` : null,
-        memory: isPassed ? "41.8 MB" : null,
+        runtime: null,
+        memory: null,
         message,
         testResults: evaluation.testResults || [],
         isRunOnly: true,
@@ -509,11 +549,52 @@ const PracticeSolve = () => {
 
   return (
     <div className="container-fluid px-lg-5 py-4">
-      {/* Top Navbar Back */}
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <Link to="/practice" className="text-decoration-none text-muted small fw-semibold">
-          ← Back to Practice Hub
-        </Link>
+      {/* Top Navbar Back & Position */}
+      <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div className="d-flex align-items-center gap-3">
+          <Link to={`/practice${filterSuffix}`} className="text-decoration-none text-muted small fw-semibold">
+            ← Back to Problem List
+          </Link>
+          <span className="badge bg-light text-dark border">
+            {currentPosition} of {totalQuestions}
+          </span>
+          {user && (
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                className={`btn btn-sm rounded-pill px-3 ${isBookmarked ? "btn-warning" : "btn-outline-secondary"}`}
+                onClick={async () => {
+                  try {
+                    const token = localStorage.getItem("token");
+                    const res = await axios.post(`/api/practice/${id}/bookmark`, {}, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    setIsBookmarked(res.data.bookmarked);
+                    setForRevision(res.data.forRevision);
+                  } catch {}
+                }}
+              >
+                {isBookmarked ? "★ Bookmarked" : "☆ Bookmark"}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm rounded-pill px-3 ${forRevision ? "btn-info text-dark" : "btn-outline-secondary"}`}
+                onClick={async () => {
+                  try {
+                    const token = localStorage.getItem("token");
+                    const res = await axios.post(`/api/practice/${id}/bookmark`, { forRevision: !forRevision }, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    setIsBookmarked(res.data.bookmarked);
+                    setForRevision(res.data.forRevision);
+                  } catch {}
+                }}
+              >
+                {forRevision ? "✓ Marked for Revision" : "Mark for Revision"}
+              </button>
+            </div>
+          )}
+        </div>
         <div className="d-flex align-items-center gap-2">
           <span className="small text-muted">Category:</span>
           <span className="badge bg-light text-dark border">{question.category}</span>
@@ -790,7 +871,7 @@ const PracticeSolve = () => {
                     )}
                   </div>
 
-                  <div className="d-flex align-items-center gap-2">
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
                     {submissionResult.runtime && (
                       <span className="small text-muted font-monospace">
                         ⚡ {submissionResult.runtime}
@@ -881,19 +962,26 @@ const PracticeSolve = () => {
               </div>
             )}
 
-            {/* Action Bottom Bar */}
+            {/* Action Bottom Bar - Unified and consistent across all categories */}
             <div className="p-3 bg-black bg-opacity-50 border-top border-secondary d-flex justify-content-between align-items-center">
               <span className="practice-session-status small">
                 {user ? `Logged in as ${user.name}` : "Testing as guest"}
               </span>
 
-              <div className="d-flex gap-2">
-                {question.category === "Aptitude" || question.questionType === "mcq" || question.category === "System Design" || question.questionType === "system-design" ? (
+              <div className="d-flex align-items-center gap-2">
+                {question.category === "Aptitude" || question.questionType === "mcq" ? (
+                  <button
+                    className={`btn ${submissionResult ? "btn-outline-light" : "btn-success"} btn-sm px-4 fw-bold rounded-pill`}
+                    onClick={handleAssessmentSubmit}
+                  >
+                    {submissionResult ? "Submit Again" : "Submit Answer"}
+                  </button>
+                ) : question.category === "System Design" || question.questionType === "system-design" ? (
                   <button
                     className="btn btn-success btn-sm px-4 fw-bold rounded-pill"
                     onClick={handleAssessmentSubmit}
                   >
-                    {question.category === "Aptitude" || question.questionType === "mcq" ? "Submit Answer" : "Review Design"}
+                    Review Design
                   </button>
                 ) : (
                   <>
@@ -927,6 +1015,38 @@ const PracticeSolve = () => {
                     </button>
                   </>
                 )}
+
+                {/* Previous & Single Next Problem buttons across ALL categories */}
+                <button
+                  type="button"
+                  className="btn btn-outline-light btn-sm px-3 rounded-pill d-inline-flex align-items-center gap-1"
+                  disabled={!prevQuestion}
+                  onClick={() => {
+                    if (!prevQuestion) return;
+                    setSubmissionResult(null);
+                    navigate(`/practice/${prevQuestion._id}${filterSuffix}`);
+                  }}
+                  title={prevQuestion ? `Previous Problem: ${prevQuestion.title}` : "At first problem"}
+                >
+                  ← Prev
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${
+                    submissionResult?.status === "Accepted"
+                      ? "btn-primary shadow-sm fw-bold"
+                      : "btn-outline-light"
+                  } btn-sm px-4 rounded-pill d-inline-flex align-items-center gap-1`}
+                  disabled={!nextQuestion}
+                  onClick={() => {
+                    if (!nextQuestion) return;
+                    setSubmissionResult(null);
+                    navigate(`/practice/${nextQuestion._id}${filterSuffix}`);
+                  }}
+                  title={nextQuestion ? `Next Problem: ${nextQuestion.title}` : "At last problem"}
+                >
+                  Next Problem →
+                </button>
               </div>
             </div>
           </div>

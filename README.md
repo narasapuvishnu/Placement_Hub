@@ -1,114 +1,51 @@
-# 🎓 PlacementHub — Comprehensive Campus & Off-Campus Career Platform
+# 🎓 PlacementHub
 
-[![Node.js](https://img.shields.io/badge/Node.js-v18%2B-green.svg)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-18-blue.svg)](https://react.dev/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas%20%2F%20Local-emerald.svg)](https://www.mongodb.com/)
-[![Groq AI](https://img.shields.io/badge/Groq%20AI-Llama%20%2F%20GPT--OSS-orange.svg)](https://groq.com/)
-[![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
+PlacementHub is a full-stack placement preparation and personalised job recommendation platform built for engineering students, freshers, and entry-level software engineers.
 
-**PlacementHub** is an all-in-one placement preparation and hiring ecosystem designed to take engineering and tech students from zero to job offer. It unifies daily curated off-campus/on-campus drives, an interactive LeetCode-style practice IDE, AI-powered mock interviews, realistic ATS resume analysis, community interview experiences, and real-time streak activity tracking into a single modern platform.
+- **Live Frontend:** [https://placement-hub-kappa-three.vercel.app/](https://placement-hub-kappa-three.vercel.app/)
+- **Repository:** [https://github.com/narasapuvishnu/Placement_Hub](https://github.com/narasapuvishnu/Placement_Hub)
 
 ---
 
-## 🌟 Key Features Across All 10 Phases
+## ✨ Key Features
 
-### 1. 💼 Jobs Portal & Auto-Sync
-* **Curated Job Drives**: AccioJob-style categorized listings for **Off-Campus**, **Internships**, and **On-Campus drives**.
-* **Automated Sync Engine**: Daily automated fetch and deduplication from top tech companies (Google, Microsoft, Amazon, Swiggy) and remote job portals (Greenhouse, Remotive).
-* **Direct Apply & Tracking**: In-portal application status tracking with instant direct career portal application links.
-
-### 2. 🎯 Profile-Based Job Recommendations *(New!)*
-* **Automatic Resume-to-Profile Sync**: Uploading or pasting your resume in Resume Studio instantly parses your skills, target roles, graduation year, and degree to build your candidate profile.
-* **Smart Matching Algorithm**: Evaluates exact technical skills, target role titles, batch eligibility (e.g. 2026/2027), degree requirements, and location preferences to produce an accurate **⭐ Match Score (15% - 98%)**.
-* **Domain Relevancy Filter**: Ensures tech candidates receive high-affinity SDE, Full Stack, Frontend, and Backend roles while filtering out non-tech listings.
-
-### 3. 🧩 Practice & Coding IDE (DSA, SQL, Aptitude)
-* **Problem Repository**: Curated questions with difficulty filters (Easy, Medium, Hard), topic tags (Arrays, Dynamic Programming, SQL, System Design), and target company tags.
-* **Interactive Code Runner**: Embedded code editor with live JavaScript execution against sample and hidden test cases.
-* **Performance Tracking**: Records acceptance status, submission timestamps, and difficulty distribution.
-
-### 4. 🏢 Company Roadmaps & Hiring Guides
-* **Top Company Blueprints**: In-depth recruitment guides for Google, Amazon, Microsoft, Uber, Atlassian, and top startups.
-* **Round-by-Round Breakdown**: Online assessment syllabus, technical interview rounds, bar raiser tips, and CTC salary ranges.
-
-### 5. 💬 Community Interview Experiences
-* **Authentic Candidate Insights**: Read and publish real-world round-by-round interview experiences.
-* **Upvoting & Filtering**: Filter by company, interview outcome (Offered / Rejected / Pending), and difficulty level.
-* **Full Moderation**: Built-in administrative review and moderation.
-
-### 6. 📄 ATSense AI Resume Studio
-* **Resume Text Extraction**: Supports both PDF uploads (`pdf-parse`) and copy-pasted text.
-* **Deep ATS Gap Analysis**: Powered by Groq AI and deterministic fallbacks to score keyword density, skills alignment, action verb impact, and formatting against target job descriptions.
-* **AI Resume Optimizer**: Generates an optimized, ATS-friendly markdown resume with quantified XYZ-format bullet points.
-
-### 7. 🎙️ AI-Driven Mock Interviews
-* **Role-Specific Sessions**: Practice HR, Technical Coding, and System Design rounds tailored to your target position and experience level.
-* **Real-Time AI Feedback**: Evaluates communication, technical depth, problem-solving structure, and awards actionable scores out of 10.
-
-### 8. 📊 Dashboard, Streaks & LeetCode Heatmap
-* **Placement Activity Calendar**: 30-day interactive activity matrix tracking daily coding submissions, mock interviews, and job applications.
-* **Daily Placement Goals**: Interactive streak targets that reward consistent preparation.
-* **Quick Study Launchpad**: One-click shortcuts to resumes, problem sets, and company interview archives.
-
-### 9. 🛡️ Admin Management Suite
-* **Protected Portal**: Role-based access control for platform administrators.
-* **Complete CRUD**: Manage job openings, add custom practice questions with test cases, curate company pages, and update student job application statuses.
+- **🔐 Secure Authentication & Password Recovery**
+  - JWT + HttpOnly cookie session management with `Remember Me` support.
+  - Password strength indicator, inline validation, and rate-limited auth endpoints.
+  - Email-based Forgot Password & Reset Password flow with single-use, 15-minute expiring SHA-256 hashed tokens (Resend API + dev console fallback).
+- **🎯 Profile-Based Personalised Jobs**
+  - Deterministic, weighted job matching (Technical Skills 40%, Target Role 25%, Degree 10%, Batch Year 10%, Experience 10%, Location/Work Mode 5%).
+  - Skill, role, and location normalization (`Java` ≠ `JavaScript`, `React` = `React.js`, `Bangalore` = `Bengaluru`, `SDE` = `Software Development Engineer`).
+  - Strict profile completion validation — never shows random jobs to users without a complete profile.
+- **📄 Resume Studio & ATS Optimizer**
+  - PDF & text resume parsing that extracts only verified details present in the resume.
+  - AI-powered ATS gap analysis and optimized resume generation via Groq.
+- **💻 Practice Hub (DSA, SQL, System Design, Aptitude)**
+  - Filter-aware `Previous Problem` and `Next Problem` navigation with `X of Y` position tracking.
+  - Bookmarking, Mark for Revision, hints, and reference solutions.
+  - Optional isolated code execution via Judge0 CE (`JUDGE0_API_URL`).
+- **🏢 Company-Wise Prep, Interview Stories & Resources**
+  - Curated company preparation tracks, real interview experiences, and categorized learning resources.
+- **🤖 PlacementHub AI Assistant**
+  - Floating bottom-right AI chatbot powered by Groq for DSA hints, SQL/System Design help, and 30-day placement roadmaps, with opt-in profile context consent.
+- **🎙️ Live Voice Mock Interview**
+  - Interactive voice and text mock interview studio with AI evaluation.
 
 ---
 
-## 🛠 Tech Stack
+## 🛠️ Tech Stack
 
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React 18, Vite, Bootstrap 5, Vanilla CSS Design System, Axios, React Router v6 |
-| **Backend** | Node.js, Express.js, JWT Authentication, Multer (Memory Storage) |
-| **Database** | MongoDB, Mongoose ODM |
-| **AI / Machine Learning** | Groq SDK (LLM-based ATS analysis & Mock Interviews), PDFParse |
-| **External Integrations** | Remote job APIs, Qdrant Vector Search Support |
+- **Frontend:** React 19, Vite, Bootstrap 5, Lucide React, Axios, React Router
+- **Backend:** Node.js, Express 5, Mongoose, JWT, bcryptjs
+- **Database:** MongoDB
+- **AI & External Services:** Groq SDK, Resend API (email), Judge0 CE (optional code execution)
+- **Deployment:** Vercel (Frontend) & Render (Backend)
 
 ---
 
-## 📂 Project Architecture
+## 🚀 Local Setup
 
-```
-PlacementHub/
-├── frontend/                     # React + Vite client
-│   ├── src/
-│   │   ├── components/           # Navbar, Footer, Modals, Shared Cards
-│   │   ├── context/              # AuthContext (JWT & User state)
-│   │   ├── pages/                # Home, Jobs, JobDetails, Practice, PracticeSolve,
-│   │   │                         # ResumeStudio, MockInterview, Companies,
-│   │   │                         # InterviewExperiences, Dashboard, Admin
-│   │   ├── App.jsx               # Route definitions & guards
-│   │   ├── index.css             # AccioJob & PlacementHub CSS styling
-│   │   └── main.jsx              # Entry point
-│   ├── package.json
-│   └── vite.config.js
-│
-├── backend/                      # Express.js REST API
-│   ├── config/                   # MongoDB connection logic
-│   ├── controllers/              # Job, Profile, Experience, Practice controllers
-│   ├── middleware/               # JWT auth & Admin route protection
-│   ├── models/                   # Mongoose schemas (Job, Profile, Question, User, etc.)
-│   ├── routes/                   # API routes (/api/jobs, /api/profile, etc.)
-│   ├── services/                 # ATSense AI, Job sync scraper, Groq clients
-│   ├── server.js                 # Express server bootstrap
-│   └── package.json
-│
-├── .gitignore                    # Git ignore file (excludes secrets & dependencies)
-└── README.md                     # Comprehensive project documentation
-```
-
----
-
-## 🚀 Quickstart & Local Setup
-
-### Prerequisites
-* **Node.js** (v18.x or higher)
-* **MongoDB** (Local instance or MongoDB Atlas URI)
-* **npm** or **yarn**
-
-### 1. Clone Repository
+### 1. Clone the repository
 ```bash
 git clone https://github.com/narasapuvishnu/Placement_Hub.git
 cd Placement_Hub
@@ -118,59 +55,57 @@ cd Placement_Hub
 ```bash
 cd backend
 npm install
-```
-
-Create a `.env` file in the `backend/` directory:
-```env
-PORT=5000
-MONGODB_URI=mongodb://localhost:27017/placementhub
-JWT_SECRET=your_jwt_secret_key
-CLIENT_URL=http://localhost:5173
-
-# Optional: Groq AI for Resume ATS & Mock Interviews
-GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=openai/gpt-oss-120b
-```
-
-Run database seed scripts (Optional to populate sample problems & jobs):
-```bash
-node seedPracticeExpansion.js
-node seedJobsExpansion.js
-```
-
-Start the backend server:
-```bash
+cp .env.example .env
+# Update .env with your MongoDB URI, JWT_SECRET, GROQ_API_KEY, etc.
 npm run dev
-# or: node server.js
 ```
 
 ### 3. Frontend Setup
-In a new terminal window:
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Open your browser at **`http://localhost:5173`**.
+The frontend runs on `http://localhost:5173` and the backend on `http://localhost:5000`.
 
 ---
 
-## 🔒 Security & Privacy Notice
-* Sensitive environment credentials (`.env`), API keys, and local binaries are strictly ignored via `.gitignore`.
-* Passwords are encrypted using `bcryptjs`.
-* Sensitive endpoints require verified JWT bearer tokens.
+## 🔑 Environment Variables (`backend/.env.example`)
+
+```env
+PORT=5000
+NODE_ENV=development
+MONGO_URI=mongodb://localhost:27017/placementhub
+JWT_SECRET=your_super_secret_jwt_key_here
+FRONTEND_URL=http://localhost:5173
+
+# Email Service (Resend API for Forgot Password)
+RESEND_API_KEY=
+EMAIL_FROM=PlacementHub <onboarding@resend.dev>
+
+# AI Integration (Groq)
+GROQ_API_KEY=
+GROQ_MODEL=llama-3.3-70b-versatile
+
+# Optional Isolated Code Execution (Judge0 CE)
+JUDGE0_API_URL=
+JUDGE0_API_KEY=
+```
 
 ---
 
-## 🤝 Contributing
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+## 📡 Core API Endpoints
+
+- **Auth:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`
+- **Profile & Resume:** `GET /api/profile/me`, `PUT /api/profile/me`, `DELETE /api/profile/me`, `POST /api/profile/resume`, `POST /api/profile/resume/analyze`
+- **Jobs:** `GET /api/jobs`, `GET /api/jobs/recommended`, `POST /api/jobs/:id/apply`, `POST /api/jobs/sync`
+- **Practice:** `GET /api/practice`, `GET /api/practice/:id`, `POST /api/practice/:id/submit`, `POST /api/practice/:id/bookmark`
+- **AI Chatbot:** `POST /api/chatbot`
 
 ---
 
-## 📄 License
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+## 🌐 Deployment
+
+- **Frontend (Vercel):** Set root directory to `frontend`, build command `npm run build`, output directory `dist`, and environment variable `VITE_API_BASE_URL=<your-render-backend-url>`.
+- **Backend (Render):** Set root directory to `backend`, build command `npm install`, start command `npm start`, and configure all environment variables from `.env.example`.

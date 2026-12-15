@@ -9,6 +9,7 @@ const {
 	analyzeJobDescriptionFile,
 	generateOptimized,
 	clearAnalysis,
+	clearMyProfile,
 } = require("../controllers/profileController");
 const { protect } = require("../middleware/authMiddleware");
 
@@ -23,7 +24,7 @@ const upload = multer({
 });
 
 router.use(protect);
-router.route("/me").get(getMyProfile).put(updateMyProfile);
+router.route("/me").get(getMyProfile).put(updateMyProfile).delete(clearMyProfile);
 router.post("/resume", upload.single("resume"), uploadResume);
 router.post("/resume/text", savePastedResume);
 router.post("/resume/analyze", analyzeMyResume);
