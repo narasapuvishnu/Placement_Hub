@@ -866,7 +866,19 @@ const ensureExperiencesSeeded = async () => {
 
 const syncInterviewStories = async () => {
   let inserted = 0;
-  for (const story of verifiedExperienceReports) {
+  const allStories = [
+    ...verifiedExperienceReports,
+    ...defaultExperiences.map((exp, idx) => ({
+      ...exp,
+      moderationStatus: "Published",
+      sourceWebsite: exp.sourceWebsite || "PlacementHub Curated",
+      sourceUrl:
+        exp.sourceUrl ||
+        `https://placement-hub-rouge-rho.vercel.app/experiences/curated-${idx + 1}`,
+    })),
+  ];
+
+  for (const story of allStories) {
     const result = await Experience.updateOne(
       { sourceUrl: story.sourceUrl },
       { $setOnInsert: story },
@@ -877,7 +889,7 @@ const syncInterviewStories = async () => {
   return {
     success: true,
     inserted,
-    message: `Imported ${inserted} source-attributed interview stories.`,
+    message: `Imported ${inserted} interview stories.`,
   };
 };
 

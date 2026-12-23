@@ -57,7 +57,7 @@ exports.getExperiences = async (req, res) => {
 
     const query = { $and: filters };
     let total = await Experience.countDocuments(query);
-    if (total === 0 && !search && (!company || company === "All") && !role) {
+    if (total < 10 && !search && (!company || company === "All") && !role) {
       await syncInterviewStories();
       total = await Experience.countDocuments(query);
     }
