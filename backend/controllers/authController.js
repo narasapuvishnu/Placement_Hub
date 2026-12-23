@@ -178,14 +178,26 @@ const forgotPassword = async (req, res) => {
     user.lastResetRequestAt = new Date();
     await user.save();
 
-    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
-    const resetUrl = `${frontendUrl}/reset-password?token=${rawToken}`;
+    const frontendUrl =
+      process.env.FRONTEND_URL ||
+      (process.env.NODE_ENV === "production"
+        ? "https://placement-hub-rouge-rho.vercel.app"
+        : "http://localhost:5173");
+    const resetUrl = `${frontendUrl.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
 
-    await sendPasswordResetEmail({
+    const emailResult = await sendPasswordResetEmail({
       to: user.email,
       name: user.name,
       resetUrl,
     });
+
+    if (!emailResult?.sent && process.env.NODE_ENV === "production") {
+      console.error("[Auth] Password reset email could not be delivered: RESEND_API_KEY is missing or failed.");
+      return res.status(503).json({
+        success: false,
+        message: "Password reset email service is not configured on the server. Please contact support.",
+      });
+    }
 
     return res.json({ success: true, message: genericMessage });
   } catch (error) {

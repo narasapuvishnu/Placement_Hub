@@ -196,7 +196,19 @@ const getRecommendedJobs = async (req, res) => {
     const Profile = require("../models/Profile");
     const profile = await Profile.findOne({ user: req.user._id });
 
-    // Validate essential required profile details
+    // Strict validation: Personalized Jobs requires an uploaded or pasted resume
+    if (!profile || !profile.resumeText || !profile.resumeText.trim()) {
+      return res.json({
+        success: true,
+        needsAuth: false,
+        needsResume: true,
+        isComplete: false,
+        hasProfile: Boolean(profile),
+        missingFields: ["Resume"],
+        data: [],
+        message: "Upload your resume to discover jobs matched to your skills, qualifications and experience.",
+      });
+    }
     const missingFields = [];
     if (!profile || !profile.college || !profile.college.trim()) {
       missingFields.push("College / University");

@@ -55,6 +55,11 @@ exports.getExperiences = async (req, res) => {
     if (internship === "true") filters.push({ jobType: "Internship" });
     if (fresher === "true") filters.push({ experienceLevel: { $in: ["Fresher", "Entry-level"] } });
 
+    const existingAny = await Experience.countDocuments();
+    if (existingAny === 0) {
+      await syncInterviewStories();
+    }
+
     const query = { $and: filters };
     const total = await Experience.countDocuments(query);
     const sortOption = sort === "oldest"

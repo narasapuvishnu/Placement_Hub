@@ -199,8 +199,15 @@ const matchJobsToProfile = (openJobs, profile) => {
 
     const totalScore = Math.min(100, skillScore + roleScore + degreeScore + batchScore + expScore + locScore);
 
-    // Require genuine match (at least 1 skill matched OR direct role match)
-    if (matchedSkills.length === 0 && !roleMatched) continue;
+    // Require at least 1 technical skill match AND >= 55% relevance score
+    if (matchedSkills.length === 0 || totalScore < 55) continue;
+
+    const matchTier =
+      totalScore >= 85
+        ? "Excellent Match"
+        : totalScore >= 70
+        ? "Strong Match"
+        : "Potential Match";
 
     const reasons = [];
     if (matchedSkills.length > 0) {
@@ -212,6 +219,7 @@ const matchJobsToProfile = (openJobs, profile) => {
     results.push({
       ...job.toObject(),
       matchScore: totalScore,
+      matchTier,
       matchedSkills,
       missingSkills: missingSkills.slice(0, 5),
       eligibilityStatus: batchStatus,
