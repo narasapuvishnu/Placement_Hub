@@ -226,4 +226,65 @@ router.put("/applications/:id", async (req, res) => {
   }
 });
 
+router.get("/experiences/review", async (req, res) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const status = ["Pending", "Rejected", "Archived", "Published"].includes(req.query.status)
+      ? req.query.status
+      : "Pending";
+    const query = { moderationStatus: status };
+    const [data, count] = await Promise.all([
+      Experience.find(query)
+        .populate("user", "name email")
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Experience.countDocuments(query),
+    ]);
+    res.json({ success: true, data, count, page, pages: Math.ceil(count / limit) });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Unable to load story moderation queue" });
+  }
+});
+
+router.get("/experiences/reports", async (req, res) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const query = { "reports.0": { $exists: true } };
+    const [data, count] = await Promise.all([
+      Experience.find(query)
+        .select("title company role sourceUrl reports moderationStatus")
+        .populate("reports.user", "name email")
+        .sort({ updatedAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Experience.countDocuments(query),
+    ]);
+    res.json({ success: true, data, count, page, pages: Math.ceil(count / limit) });
+  } catch {
+    res.status(500).json({ success: false, message: "Unable to load story reports" });
+  }
+});
+
+router.put("/experiences/:id/moderation", async (req, res) => {
+  const allowedStatuses = ["Published", "Rejected", "Archived"];
+  if (!allowedStatuses.includes(req.body?.moderationStatus)) {
+    return res.status(400).json({ success: false, message: "Invalid moderation status" });
+  }
+
+  try {
+    const experience = await Experience.findByIdAndUpdate(
+      req.params.id,
+      { moderationStatus: req.body.moderationStatus },
+      { new: true, runValidators: true }
+    );
+    if (!experience) return res.status(404).json({ success: false, message: "Story not found" });
+    res.json({ success: true, data: experience });
+  } catch (error) {
+    res.status(400).json({ success: false, message: "Unable to update moderation status" });
+  }
+});
+
 module.exports = router;

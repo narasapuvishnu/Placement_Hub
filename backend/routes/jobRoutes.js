@@ -14,7 +14,7 @@ const { protect, admin, optionalAuth } = require("../middleware/authMiddleware")
 
 router.route("/").get(getJobs).post(protect, admin, createJob);
 router.route("/recommended").get(optionalAuth, getRecommendedJobs);
-router.route("/sync").post(triggerJobSync).get(triggerJobSync);
+router.route("/sync").post(protect, admin, triggerJobSync).get(protect, admin, triggerJobSync);
 router.route("/applications/me").get(protect, getMyApplications);
 router.route("/applications/all").get(protect, admin, getAllApplications);
 router.route("/:id").get(getJobById);

@@ -1,13 +1,18 @@
 import React, { useState, useEffect, useContext } from "react";
 import { useParams, Link } from "react-router-dom";
 import axios from "axios";
+import { Bookmark as BookmarkIcon, Flag } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
+import BackButton from "../components/BackButton";
 
 const ExperienceDetail = () => {
   const { id } = useParams();
   const { user } = useContext(AuthContext);
 
   const [experience, setExperience] = useState(null);
+  const [relatedProblems, setRelatedProblems] = useState([]);
+  const [isSaved, setIsSaved] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -15,12 +20,23 @@ const ExperienceDetail = () => {
     fetchExperienceDetail();
   }, [id]);
 
+  useEffect(() => {
+    if (!user) {
+      setIsSaved(false);
+      return;
+    }
+    axios.get("/api/experiences/bookmarks/me", {
+      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+    }).then((res) => setIsSaved((res.data.data || []).includes(id))).catch(() => {});
+  }, [id, user]);
+
   const fetchExperienceDetail = async () => {
     try {
       setLoading(true);
       const res = await axios.get(`/api/experiences/${id}`);
       if (res.data.success) {
         setExperience(res.data.experience);
+        setRelatedProblems(res.data.relatedProblems || []);
       }
     } catch (err) {
       console.error("Error fetching experience detail:", err);
@@ -61,6 +77,34 @@ const ExperienceDetail = () => {
     }
   };
 
+  const toggleSaved = async () => {
+    if (!user) return;
+    const next = !isSaved;
+    setIsSaved(next);
+    try {
+      await axios.post(`/api/experiences/${id}/bookmark`, {}, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+    } catch {
+      setIsSaved(!next);
+      setFeedbackMessage("Could not update saved stories. Please try again.");
+    }
+  };
+
+  const reportStory = async () => {
+    if (!user) return;
+    const reason = window.prompt("Why should moderators review this story?");
+    if (!reason?.trim()) return;
+    try {
+      await axios.post(`/api/experiences/${id}/report`, { reason }, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+      setFeedbackMessage("Report sent to moderators.");
+    } catch (error) {
+      setFeedbackMessage(error.response?.data?.message || "Could not submit report.");
+    }
+  };
+
   const getOutcomeBadge = (outcome) => {
     switch (outcome) {
       case "Offered":
@@ -69,6 +113,10 @@ const ExperienceDetail = () => {
         return "bg-danger text-white";
       case "Pending":
         return "bg-warning text-dark";
+      case "Selected":
+        return "bg-success text-white";
+      case "Not reported":
+        return "bg-light text-secondary border";
       default:
         return "bg-secondary text-white";
     }
@@ -89,9 +137,7 @@ const ExperienceDetail = () => {
     return (
       <div className="container py-5 text-center">
         <h4 className="fw-bold text-dark mb-3">{errorMsg || "Story Not Found"}</h4>
-        <Link to="/experiences" className="btn btn-primary rounded-pill px-4">
-          ← Back to Interview Hub
-        </Link>
+        <BackButton fallbackTo="/experiences" label="Back to interview stories" className="btn-primary rounded-pill px-4" />
       </div>
     );
   }
@@ -103,9 +149,7 @@ const ExperienceDetail = () => {
     <div className="container py-4">
       {/* Top Back Navigation */}
       <div className="mb-3">
-        <Link to="/experiences" className="text-decoration-none text-muted small fw-semibold">
-          ← Back to Interview Hub
-        </Link>
+        <BackButton fallbackTo="/experiences" label="Back to interview stories" className="btn-link text-muted small fw-semibold" />
       </div>
 
       <div className="row g-4">
@@ -137,7 +181,7 @@ const ExperienceDetail = () => {
               </div>
 
               <span className={`badge ${getOutcomeBadge(experience.outcome)} px-3 py-2 rounded-pill fs-6`}>
-                {experience.outcome === "Offered" ? "🎉 Offered" : experience.outcome}
+                {experience.outcome === "Not reported" ? "Outcome not reported" : experience.outcome}
               </span>
             </div>
 
@@ -147,25 +191,14 @@ const ExperienceDetail = () => {
             {/* Author & Meta */}
             <div className="d-flex flex-wrap align-items-center gap-3 pb-3 mb-4 border-bottom text-muted small">
               <div className="d-flex align-items-center gap-2">
-                <span className="fw-bold text-dark">👤 {experience.user?.name || "Student Alumni"}</span>
-                <span className="badge bg-light text-muted border">{experience.user?.role || "Candidate"}</span>
+                <span className="fw-bold text-dark">{experience.sourceType === "Public-candidate-report" ? "Candidate-reported story" : (experience.user?.name || "Community member")}</span>
+                <span className="badge bg-info-subtle text-info-emphasis border">{experience.sourceStatus}</span>
               </div>
-              <span>•</span>
-              <span>📅 Posted on {new Date(experience.createdAt).toLocaleDateString()}</span>
-              <span>•</span>
-              <span>📍 {experience.location}</span>
+              {experience.interviewDate && <span>Interviewed {new Date(experience.interviewDate).toLocaleDateString()}</span>}
+              {experience.reportedAt && <span>Source report {new Date(experience.reportedAt).toLocaleDateString()}</span>}
+              {experience.location && experience.location !== "Not reported" && <span>{experience.location}</span>}
+              {experience.sourceUrl && <a href={experience.sourceUrl} target="_blank" rel="noreferrer">Original source ↗</a>}
             </div>
-
-            {/* Compensation Highlight Card if offered */}
-            {experience.salaryDetails && (
-              <div className="alert alert-success border-success bg-success-subtle rounded-3 p-3 mb-4 d-flex align-items-center gap-3">
-                <div className="fs-3">💰</div>
-                <div>
-                  <div className="fw-bold text-success-emphasis mb-0">Compensation / CTC Package:</div>
-                  <div className="fw-semibold text-dark">{experience.salaryDetails}</div>
-                </div>
-              </div>
-            )}
 
             {/* Overall Executive Summary */}
             <div className="mb-5">
@@ -174,6 +207,19 @@ const ExperienceDetail = () => {
                 {experience.summary}
               </div>
             </div>
+
+            {relatedProblems.length > 0 && (
+              <section className="mb-4" aria-labelledby="related-problems-title">
+                <h2 id="related-problems-title" className="h5 fw-bold">Related practice problems</h2>
+                <div className="list-group">
+                  {relatedProblems.map((problem) => (
+                    <Link key={problem._id} to={`/practice/${problem._id}`} className="list-group-item list-group-item-action d-flex justify-content-between gap-2">
+                      <span>{problem.title}</span><span className="small text-muted">{problem.difficulty}</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Round-by-Round Timeline */}
             <div className="mb-4">
@@ -247,9 +293,15 @@ const ExperienceDetail = () => {
                 <span className="text-muted">Role:</span>
                 <span className="fw-semibold text-dark">{experience.role}</span>
               </li>
+              {experience.batchYear && (
+                <li className="list-group-item px-0 d-flex justify-content-between">
+                  <span className="text-muted">Graduation batch:</span>
+                  <span className="fw-semibold text-dark">{experience.batchYear}</span>
+                </li>
+              )}
               <li className="list-group-item px-0 d-flex justify-content-between">
-                <span className="text-muted">Batch Year:</span>
-                <span className="fw-semibold text-dark">{experience.batchYear}</span>
+                <span className="text-muted">Interview date:</span>
+                <span className="fw-semibold text-dark">{experience.interviewDate ? new Date(experience.interviewDate).toLocaleDateString() : "Not reported"}</span>
               </li>
               <li className="list-group-item px-0 d-flex justify-content-between">
                 <span className="text-muted">Job Type:</span>
@@ -278,6 +330,19 @@ const ExperienceDetail = () => {
                 </span>
               </button>
             </div>
+
+            {user && (
+              <div className="d-flex gap-2 mb-3">
+                <button type="button" className="btn btn-outline-secondary flex-fill d-inline-flex justify-content-center align-items-center gap-2" onClick={toggleSaved} aria-pressed={isSaved}>
+                  <BookmarkIcon size={16} fill={isSaved ? "currentColor" : "none"} />
+                  {isSaved ? "Saved" : "Save for later"}
+                </button>
+                <button type="button" className="btn btn-outline-secondary" onClick={reportStory} aria-label="Report this story" title="Report this story">
+                  <Flag size={16} />
+                </button>
+              </div>
+            )}
+            {feedbackMessage && <p className="small text-muted" role="status">{feedbackMessage}</p>}
 
             <p className="small text-muted text-center mb-0">
               Found this experience helpful? Upvote to help fellow candidates!

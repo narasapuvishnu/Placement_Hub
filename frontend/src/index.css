@@ -1,11 +1,14 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-light: #eef2ff;
+  --primary: #4054b2;
+  --primary-hover: #334493;
+  --primary-light: #edf0ff;
   --secondary: #0ea5e9;
-  --accent: #8b5cf6;
+  --accent: #2bbf9f;
+  --navy: #102a43;
+  --mint: #73e2c6;
+  --success: #168a70;
   --bg-main: #f8fafc;
   --card-bg: #ffffff;
   --text-primary: #0f172a;
@@ -13,6 +16,29 @@
   --border-color: #e2e8f0;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+}
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  text-decoration: none;
+  transition: color 160ms ease, transform 160ms ease;
+}
+
+.back-button:hover {
+  transform: translateX(-2px);
+}
+
+.back-button:focus-visible {
+  outline: 3px solid var(--secondary);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-button {
+    transition: none;
+  }
 }
 
 * {

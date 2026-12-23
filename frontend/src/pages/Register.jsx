@@ -261,10 +261,17 @@ const Register = () => {
                 </button>
 
                 <div className="text-center small">
-                  <span className="text-muted">Already registered? </span>
-                  <Link to="/login" className="text-decoration-none fw-semibold">
-                    Sign in
-                  </Link>
+                  <div>
+                    <span className="text-muted">Already registered? </span>
+                    <Link to="/login" className="text-decoration-none fw-semibold">
+                      Sign in
+                    </Link>
+                  </div>
+                  <div className="mt-1">
+                    <Link to="/forgot-password" className="text-decoration-none text-muted">
+                      Forgot your password?
+                    </Link>
+                  </div>
                 </div>
               </form>
             </div>

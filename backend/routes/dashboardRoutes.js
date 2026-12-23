@@ -7,6 +7,11 @@ const MockInterview = require("../models/MockInterview");
 const User = require("../models/User");
 const Job = require("../models/Job");
 const Question = require("../models/Question");
+const Company = require("../models/Company");
+const Bookmark = require("../models/Bookmark");
+const Experience = require("../models/Experience");
+const CompanyPreparationProgress = require("../models/CompanyPreparationProgress");
+const { matchJobsToProfile } = require("../services/jobMatchingService");
 
 // @desc    Get comprehensive user dashboard metrics, streak, activity heatmap & recommendations
 // @route   GET /api/dashboard/summary
@@ -18,53 +23,68 @@ router.get("/summary", protect, async (req, res) => {
     // 1. Fetch user data
     const user = await User.findById(userId).select("name email role streak lastActiveDate createdAt");
 
-    // 2. Fetch submissions
-    const submissions = await Submission.find({ user: userId })
-      .populate("question", "title category difficulty")
-      .sort({ createdAt: -1 });
-
-    const acceptedSubmissions = submissions.filter((s) => s.status === "Accepted");
-    const uniqueSolvedMap = new Map();
-    acceptedSubmissions.forEach((s) => {
-      if (s.question && s.question._id) {
-        uniqueSolvedMap.set(s.question._id.toString(), s.question);
-      }
-    });
-
-    const solvedQuestions = Array.from(uniqueSolvedMap.values());
-    const totalSolved = solvedQuestions.length;
-
-    const difficultyBreakdown = {
-      Easy: solvedQuestions.filter((q) => q.difficulty === "Easy").length,
-      Medium: solvedQuestions.filter((q) => q.difficulty === "Medium").length,
-      Hard: solvedQuestions.filter((q) => q.difficulty === "Hard").length,
-    };
-
-    // 3. Fetch Job Applications
-    const jobApplications = await JobApplication.find({ user: userId })
-      .populate("job", "title company location salary status jobType")
-      .sort({ createdAt: -1 });
-
-    // 4. Fetch Mock Interviews
-    const mockInterviews = await MockInterview.find({ user: userId })
-      .select("role experience duration status result createdAt")
-      .sort({ createdAt: -1 });
-
-    const completedInterviews = mockInterviews.filter((m) => m.status === "Completed");
-    const totalInterviews = completedInterviews.length;
-
-    let avgInterviewScore = 0;
-    if (totalInterviews > 0) {
-      const sum = completedInterviews.reduce((acc, curr) => {
-        return acc + (curr.result?.overallScore || 0);
-      }, 0);
-      avgInterviewScore = Number((sum / totalInterviews).toFixed(1));
-    }
-
-    // 5. Activity Matrix (Last 30 days)
+    // Aggregate lifetime metrics in MongoDB and return only bounded recent lists.
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
     thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+    const dateGroup = {
+      $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" },
+    };
+    const dailyActivity = (Model, extraMatch = {}) => Model.aggregate([
+      { $match: { user: userId, createdAt: { $gte: thirtyDaysAgo }, ...extraMatch } },
+      { $group: { _id: dateGroup, count: { $sum: 1 } } },
+    ]);
+
+    const [
+      solvedRows,
+      applicationsCount,
+      recentSubmissions,
+      recentApplications,
+      interviewStatsRows,
+      recentInterviews,
+      submissionActivity,
+      interviewActivity,
+      applicationActivity,
+    ] = await Promise.all([
+      Submission.aggregate([
+        { $match: { user: userId, status: "Accepted", question: { $ne: null } } },
+        { $group: { _id: "$question" } },
+        { $lookup: { from: "questions", localField: "_id", foreignField: "_id", as: "question" } },
+        { $unwind: "$question" },
+        {
+          $group: {
+            _id: null,
+            totalSolved: { $sum: 1 },
+            easy: { $sum: { $cond: [{ $eq: ["$question.difficulty", "Easy"] }, 1, 0] } },
+            medium: { $sum: { $cond: [{ $eq: ["$question.difficulty", "Medium"] }, 1, 0] } },
+            hard: { $sum: { $cond: [{ $eq: ["$question.difficulty", "Hard"] }, 1, 0] } },
+          },
+        },
+      ]),
+      JobApplication.countDocuments({ user: userId }),
+      Submission.find({ user: userId }).populate("question", "title category difficulty").sort({ createdAt: -1 }).limit(5),
+      JobApplication.find({ user: userId }).populate("job", "title company location status jobType").sort({ createdAt: -1 }).limit(5),
+      MockInterview.aggregate([
+        { $match: { user: userId, status: "Completed" } },
+        { $group: { _id: null, total: { $sum: 1 }, averageScore: { $avg: "$result.overallScore" } } },
+      ]),
+      MockInterview.find({ user: userId }).select("role experience duration status result createdAt").sort({ createdAt: -1 }).limit(5),
+      dailyActivity(Submission),
+      dailyActivity(MockInterview),
+      dailyActivity(JobApplication),
+    ]);
+
+    const solvedStats = solvedRows[0] || {};
+    const totalSolved = solvedStats.totalSolved || 0;
+    const difficultyBreakdown = {
+      Easy: solvedStats.easy || 0,
+      Medium: solvedStats.medium || 0,
+      Hard: solvedStats.hard || 0,
+    };
+    const interviewStats = interviewStatsRows[0] || { total: 0, averageScore: 0 };
+    const totalInterviews = interviewStats.total || 0;
+    const avgInterviewScore = Number((interviewStats.averageScore || 0).toFixed(1));
 
     const activityByDate = {};
     for (let i = 0; i < 30; i++) {
@@ -74,27 +94,22 @@ router.get("/summary", protect, async (req, res) => {
       activityByDate[key] = { date: key, submissions: 0, interviews: 0, applications: 0, total: 0 };
     }
 
-    submissions.forEach((s) => {
-      const key = new Date(s.createdAt).toISOString().split("T")[0];
-      if (activityByDate[key]) {
-        activityByDate[key].submissions += 1;
-        activityByDate[key].total += 1;
+    submissionActivity.forEach(({ _id, count }) => {
+      if (activityByDate[_id]) {
+        activityByDate[_id].submissions = count;
+        activityByDate[_id].total += count;
       }
     });
-
-    mockInterviews.forEach((m) => {
-      const key = new Date(m.createdAt).toISOString().split("T")[0];
-      if (activityByDate[key]) {
-        activityByDate[key].interviews += 1;
-        activityByDate[key].total += 1;
+    interviewActivity.forEach(({ _id, count }) => {
+      if (activityByDate[_id]) {
+        activityByDate[_id].interviews = count;
+        activityByDate[_id].total += count;
       }
     });
-
-    jobApplications.forEach((a) => {
-      const key = new Date(a.createdAt).toISOString().split("T")[0];
-      if (activityByDate[key]) {
-        activityByDate[key].applications += 1;
-        activityByDate[key].total += 1;
+    applicationActivity.forEach(({ _id, count }) => {
+      if (activityByDate[_id]) {
+        activityByDate[_id].applications = count;
+        activityByDate[_id].total += count;
       }
     });
 
@@ -126,52 +141,43 @@ router.get("/summary", protect, async (req, res) => {
       }
     }
 
-    // 7. Profile-Based Recommended Jobs for quick apply
+    // 7. Recommendations use the same profile matcher as the jobs API.
     const Profile = require("../models/Profile");
     const profile = await Profile.findOne({ user: userId });
-    const allOpenJobs = await Job.find({ status: "Open" }).sort({ createdAt: -1 });
+    const missingProfileFields = [];
+    if (!profile?.college?.trim()) missingProfileFields.push("College / University");
+    if (!profile?.skills?.some((skill) => skill.trim())) missingProfileFields.push("Technical Skills");
+    if (!profile?.preferredRoles?.some((role) => role.trim())) missingProfileFields.push("Target Roles");
+    const isProfileComplete = missingProfileFields.length === 0;
 
-    let recommendedJobs = [];
-    if (profile && (profile.skills?.length > 0 || profile.preferredRoles?.length > 0)) {
-      const candidateSkills = (profile.skills || []).map((s) => s.toLowerCase().trim());
-      const candidateRoles = (profile.preferredRoles || []).map((r) => r.toLowerCase().trim());
+    const activeJobs = isProfileComplete
+      ? await Job.find({
+          status: "Open",
+          $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: now } }],
+        }).sort({ createdAt: -1 })
+      : [];
+    const recommendedJobs = isProfileComplete
+      ? matchJobsToProfile(activeJobs, profile).slice(0, 3)
+      : [];
 
-      const scored = allOpenJobs.map((job) => {
-        let matchScore = 20;
-        const titleLower = (job.title || "").toLowerCase();
-        const isNonTech = /\b(writer|copywriter|finance manager|accountant|accounting|investor relations|marketing manager)\b/i.test(titleLower);
-        const isTech = /\b(software|developer|engineer|sde|frontend|backend|full stack|fullstack|data engineer|cloud|devops)\b/i.test(titleLower);
-
-        if (isNonTech) matchScore -= 30;
-        if (isTech) matchScore += 25;
-
-        const jobSkills = (job.skills || []).map((s) => s.toLowerCase().trim());
-        const matched = jobSkills.filter((js) => candidateSkills.some((cs) => {
-          if (js === cs) return true;
-          if (js.length > 3 && cs.includes(js)) return true;
-          return false;
-        }));
-        matchScore += Math.min(45, matched.length * 15);
-
-        if (candidateRoles.some((cr) => titleLower.includes(cr))) {
-          matchScore += 20;
-        }
-
-        const finalScore = Math.min(98, Math.max(15, matchScore));
-        return {
-          ...job.toObject(),
-          matchScore: finalScore,
-          matchedSkillsCount: matched.length,
-        };
-      });
-
-      scored.sort((a, b) => b.matchScore - a.matchScore);
-      recommendedJobs = scored.slice(0, 3);
-    } else {
-      recommendedJobs = allOpenJobs.filter(j => !/\b(writer|accountant|finance manager)\b/i.test(j.title)).slice(0, 3).map(j => ({ ...j.toObject(), matchScore: 70 }));
-    }
-
-
+    const [companyProgressRows, savedStoryRows] = await Promise.all([
+      CompanyPreparationProgress.find({ user: userId }).sort({ updatedAt: -1 }).limit(50).lean(),
+      Bookmark.find({ user: userId, itemType: "experience" }).select("itemId createdAt").sort({ createdAt: -1 }).limit(5).lean(),
+    ]);
+    const savedExperiences = await Experience.find({
+      _id: { $in: savedStoryRows.map((bookmark) => bookmark.itemId) },
+      $or: [{ moderationStatus: "Published" }, { moderationStatus: { $exists: false } }],
+    }).select("title company role interviewDate sourceUrl").limit(5).lean();
+    const companyIds = companyProgressRows.map((progress) => progress.company);
+    const companiesById = new Map((await Company.find({ _id: { $in: companyIds } }).select("name").lean())
+      .map((company) => [company._id.toString(), company.name]));
+    const companyPreparation = companyProgressRows.map((progress) => ({
+      companyId: progress.company,
+      company: companiesById.get(progress.company.toString()) || "Company",
+      completed: progress.checklist.filter((item) => item.completed).length,
+      total: progress.checklist.length,
+      updatedAt: progress.updatedAt,
+    }));
 
     // 8. Daily Goal checklist computation
     const dailyGoals = {
@@ -192,16 +198,20 @@ router.get("/summary", protect, async (req, res) => {
         metrics: {
           totalSolved,
           difficultyBreakdown,
-          jobsApplied: jobApplications.length,
+          jobsApplied: applicationsCount,
           mockInterviewsTaken: totalInterviews,
           avgInterviewScore,
         },
         activityHeatmap,
         dailyGoals,
-        recentSubmissions: submissions.slice(0, 5),
-        recentApplications: jobApplications.slice(0, 5),
-        recentInterviews: mockInterviews.slice(0, 5),
+        recentSubmissions,
+        recentApplications,
+        recentInterviews,
         recommendedJobs,
+        isProfileComplete,
+        missingProfileFields,
+        savedExperiences,
+        companyPreparation,
       },
     });
   } catch (error) {

@@ -2,64 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 
-const initialCompanies = [
-  {
-    name: "Google",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/2/2f/Google_2015_logo.svg",
-    difficulty: "Very Hard",
-    focus: "Graphs, DP, Dynamic Sliding Window, & Googliness.",
-    salaryRange: "₹25 - 55 LPA",
-  },
-  {
-    name: "Amazon",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/a/a9/Amazon_logo.svg",
-    difficulty: "Hard",
-    focus: "Trees, Heaps, OOD, & 16 Leadership Principles.",
-    salaryRange: "₹20 - 45 LPA",
-  },
-  {
-    name: "Microsoft",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/9/96/Microsoft_logo_%282012%29.svg",
-    difficulty: "Hard",
-    focus: "Codility OA, Linked Lists, Matrix, & System Architecture.",
-    salaryRange: "₹22 - 48 LPA",
-  },
-  {
-    name: "Uber",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/c/cc/Uber_logo_2018.png",
-    difficulty: "Very Hard",
-    focus: "Machine Coding, Geohash Indexing, & Concurrency Locks.",
-    salaryRange: "₹30 - 65 LPA",
-  },
-  {
-    name: "Meta",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/7/7b/Meta_Platforms_Inc._logo.svg",
-    difficulty: "Very Hard",
-    focus: "Rapid Bug-Free Coding, BFS/DFS, & 3B+ Scaled Systems.",
-    salaryRange: "₹28 - 62 LPA",
-  },
-  {
-    name: "Apple",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/f/fa/Apple_logo_black.svg",
-    difficulty: "Hard",
-    focus: "Low-Level Memory, C++/Swift Internals, & Concurrency.",
-    salaryRange: "₹24 - 52 LPA",
-  },
-  {
-    name: "Netflix",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg",
-    difficulty: "Very Hard",
-    focus: "Distributed Caching, CDN Edge Routing, & Chaos Resilience.",
-    salaryRange: "₹35 - 75 LPA",
-  },
-  {
-    name: "Adobe",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/8/8d/Adobe_Corporate_Logo.png",
-    difficulty: "Medium",
-    focus: "Geometry/Graphics Algorithms, OOD Canvas Design, & C++.",
-    salaryRange: "₹18 - 38 LPA",
-  },
-];
+const initialCompanies = ["Google", "Amazon", "Microsoft", "Uber", "Meta", "Apple", "Netflix", "Adobe"]
+  .map((name) => ({ name }));
 
 const Home = () => {
   const [companies, setCompanies] = useState(initialCompanies);
@@ -68,39 +12,13 @@ const Home = () => {
     const fetchCompanies = async () => {
       try {
         const res = await axios.get("/api/companies");
-        if (res.data && res.data.length > 0) {
-          // Merge API data with frontend display highlights
-          const merged = initialCompanies.map((initComp) => {
-            const found = res.data.find(
-              (c) => c.name.toLowerCase() === initComp.name.toLowerCase()
-            );
-            return found
-              ? { ...initComp, ...found, _id: found._id, focus: initComp.focus }
-              : initComp;
-          });
-          setCompanies(merged);
-        }
+        if (Array.isArray(res.data) && res.data.length > 0) setCompanies(res.data.slice(0, 8));
       } catch (err) {
         console.error("Could not fetch live companies:", err);
       }
     };
     fetchCompanies();
   }, []);
-
-  const getDifficultyBadgeClass = (diff) => {
-    switch (diff) {
-      case "Easy":
-        return "bg-success-subtle text-success";
-      case "Medium":
-        return "bg-primary-subtle text-primary";
-      case "Hard":
-        return "bg-warning-subtle text-warning-emphasis";
-      case "Very Hard":
-        return "bg-danger-subtle text-danger";
-      default:
-        return "bg-secondary-subtle text-secondary";
-    }
-  };
 
   return (
     <div className="home-page w-100 overflow-hidden">
@@ -123,7 +41,7 @@ const Home = () => {
               </h1>
 
               <p className="home-hero-description lead text-light mb-3 mx-auto" style={{ maxWidth: "760px", color: "#e2e8f0", lineHeight: "1.5" }}>
-                Your complete placement preparation engine — practice coding, master company tracks, and unlock verified interview insights.
+                Practice coding, explore employer careers pages, and learn from source-linked candidate reports.
               </p>
 
               {/* 3 Distinct Feature Highlights (Unmerged & Structured) */}
@@ -138,7 +56,7 @@ const Home = () => {
                       <h6 className="fw-bold text-white mb-0">Company Roadmaps</h6>
                     </div>
                     <p className="small mb-0 text-white-50" style={{ lineHeight: "1.5" }}>
-                      Curated round-by-round interview guides & question banks for Google, Amazon, Microsoft, and Uber.
+                      Browse employers, distinguish sourced facts from study suggestions, and track your preparation.
                     </p>
                   </div>
                 </div>
@@ -168,7 +86,7 @@ const Home = () => {
                       <h6 className="fw-bold text-white mb-0">Interview Stories</h6>
                     </div>
                     <p className="small mb-0 text-white-50" style={{ lineHeight: "1.5" }}>
-                      Explore authentic candidate journeys, CTC offers, difficulty ratings, and round breakdowns.
+                      Read candidate-reported interview journeys with source attribution and honest date labels.
                     </p>
                   </div>
                 </div>
@@ -262,7 +180,7 @@ const Home = () => {
                 </div>
                 <h5 className="fw-bold text-dark mb-2">Company Roadmaps</h5>
                 <p className="text-muted small mb-3">
-                  Round-by-round interview guides, salary benchmarks, and question banks for Google, Amazon, and Uber.
+                  Employer careers links, sourced details where available, and suggested preparation plans.
                 </p>
                 <Link to="/companies" className="fw-bold text-success text-decoration-none small mt-auto">
                   View Roadmaps →
@@ -278,7 +196,7 @@ const Home = () => {
                 </div>
                 <h5 className="fw-bold text-dark mb-2">Interview Stories</h5>
                 <p className="text-muted small mb-3">
-                  Read authentic candidate interview journeys with CTC salary packages, questions asked, and upvotes.
+                  Read attributed candidate reports and community-submitted stories.
                 </p>
                 <Link to="/experiences" className="fw-bold text-warning-emphasis text-decoration-none small mt-auto">
                   Read Stories →
@@ -313,7 +231,7 @@ const Home = () => {
               <span className="badge bg-dark text-white px-3 py-1 rounded-pill small mb-2">Top Employers</span>
               <h3 className="fw-bold text-dark mb-1">Prepare for Tech Giants</h3>
               <p className="text-muted small mb-0">
-                Click any company card below to explore round-by-round interview roadmaps, compensation benchmarks, and past questions.
+                Explore employer pages and preparation guidance. Hiring details vary by role, location, and vacancy.
               </p>
             </div>
             <Link to="/companies" className="btn btn-outline-dark btn-sm rounded-pill px-3 fw-semibold">
@@ -352,32 +270,31 @@ const Home = () => {
                         className="d-flex align-items-center justify-content-center mb-3 mx-auto"
                         style={{ height: "42px", width: "120px" }}
                       >
-                        <img
-                          src={comp.logo}
-                          alt={comp.name}
-                          style={{ maxHeight: "36px", maxWidth: "110px", objectFit: "contain" }}
-                        />
+                        {comp.logo ? (
+                          <img
+                            src={comp.logo}
+                            alt={comp.name}
+                            style={{ maxHeight: "36px", maxWidth: "110px", objectFit: "contain" }}
+                            onError={(event) => { event.currentTarget.style.display = "none"; }}
+                          />
+                        ) : (
+                          <span className="rounded-3 bg-light border fw-bold d-flex align-items-center justify-content-center" style={{ height: 36, width: 36 }} aria-label={`${comp.name} logo unavailable`}>
+                            {comp.name?.[0] || "?"}
+                          </span>
+                        )}
                       </div>
 
                       <h6 className="fw-bold text-dark mb-1">{comp.name}</h6>
                       
-                      <div className="mb-2">
-                        <span className={`badge ${getDifficultyBadgeClass(comp.difficulty)} px-2 py-1`}>
-                          {comp.difficulty}
-                        </span>
-                      </div>
-
                       <p
                         className="small text-muted mb-3 flex-grow-1"
                         style={{ fontSize: "0.85rem", lineHeight: "1.45" }}
                       >
-                        {comp.focus}
+                        {comp.description || "Explore open roles and locations on the employer careers page."}
                       </p>
 
                       <div className="border-top pt-2 mt-auto">
-                        <div className="small text-dark fw-bold mb-2">
-                          Avg: {comp.salaryRange}
-                        </div>
+                        <div className="small text-muted mb-2">{(comp.companyTypes || []).slice(0, 2).join(" · ") || "Careers and preparation"}</div>
                         <span className="btn btn-outline-primary btn-sm rounded-pill w-100 fw-semibold py-1">
                           View Roadmap →
                         </span>
@@ -404,7 +321,7 @@ const Home = () => {
               <div className="p-4 rounded-4 bg-light border h-100 position-relative">
                 <div className="badge bg-primary rounded-circle mb-3 fs-5" style={{ width: "45px", height: "45px", lineHeight: "32px" }}>1</div>
                 <h5 className="fw-bold text-dark mb-2">Study Roadmaps</h5>
-                <p className="small text-muted mb-0">Learn company hiring criteria, interview rounds, and frequent topics.</p>
+                <p className="small text-muted mb-0">Review employer sources and use preparation checklists.</p>
               </div>
             </div>
 
@@ -420,7 +337,7 @@ const Home = () => {
               <div className="p-4 rounded-4 bg-light border h-100 position-relative">
                 <div className="badge bg-primary rounded-circle mb-3 fs-5" style={{ width: "45px", height: "45px", lineHeight: "32px" }}>3</div>
                 <h5 className="fw-bold text-dark mb-2">Read Experiences</h5>
-                <p className="small text-muted mb-0">Gain real insights from actual candidate interview stories and CTC packages.</p>
+                <p className="small text-muted mb-0">Learn from attributed candidate reports and community stories.</p>
               </div>
             </div>
 

@@ -45,12 +45,30 @@ const Dashboard = () => {
   const heatmap = data?.activityHeatmap || [];
   const dailyGoals = data?.dailyGoals || { solveProblem: false, mockInterview: false, applyJob: false };
 
-  // Calculate greeting time of day
-  const hour = new Date().getHours();
-  const timeOfDay = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
+  if (loading) {
+    return (
+      <main className="container py-4" aria-busy="true" aria-label="Loading dashboard">
+        <div className="placeholder-glow mb-4"><span className="placeholder col-12 rounded-3" style={{ height: 120 }} /></div>
+        <div className="row g-3 mb-4">
+          {[1, 2, 3, 4].map((item) => <div key={item} className="col-md-3"><div className="placeholder-glow"><span className="placeholder col-12 rounded-3" style={{ height: 150 }} /></div></div>)}
+        </div>
+        <div className="placeholder-glow"><span className="placeholder col-12 rounded-3" style={{ height: 260 }} /></div>
+      </main>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <main className="container py-5 text-center">
+        <div className="alert alert-danger" role="alert">{error}</div>
+        <button type="button" className="btn btn-outline-primary" onClick={fetchDashboardData}>Retry dashboard</button>
+      </main>
+    );
+  }
 
   return (
     <div className="container py-4">
+      {error && <div className="alert alert-warning" role="status">Some dashboard data could not be refreshed.</div>}
       {/* Welcome Banner */}
       <div className="p-4 p-md-5 mb-4 rounded-4 bg-white border shadow-sm">
         <div className="d-flex flex-wrap justify-content-between align-items-center">
@@ -64,7 +82,7 @@ const Dashboard = () => {
               </span>
             </div>
             <h1 className="h2 fw-bold text-dark mb-1">
-              {timeOfDay}, {user?.name || "Student"}! 👋
+              Welcome, {user?.name || "Student"}
             </h1>
             <p className="text-muted mb-0">
               Here is your comprehensive preparation hub, streak tracker, and real-time activity metrics.
@@ -146,9 +164,9 @@ const Dashboard = () => {
                   {metrics.mockInterviewsTaken}
                 </h2>
                 <p className="small text-muted mb-3">
-                  Average Score:{" "}
+                  Average Score: {" "}
                   <strong className="text-dark">
-                    {metrics.avgInterviewScore > 0 ? `${metrics.avgInterviewScore} / 10` : "No sessions yet"}
+                    {metrics.avgInterviewScore > 0 ? `${metrics.avgInterviewScore} / 100` : "No sessions yet"}
                   </strong>
                 </p>
               </div>
@@ -172,7 +190,7 @@ const Dashboard = () => {
                   {metrics.jobsApplied}
                 </h2>
                 <p className="small text-muted mb-3">
-                  Applications submitted to verified company listings
+                  Applications currently tracked in your account
                 </p>
               </div>
               <Link to="/jobs" className="small text-decoration-none fw-semibold text-success">
@@ -316,7 +334,7 @@ const Dashboard = () => {
             <div className="d-flex justify-content-between align-items-center mb-3">
               <div>
                 <h5 className="fw-bold text-dark mb-0">Profile Recommended Jobs</h5>
-                <span className="text-muted small" style={{ fontSize: "0.75rem" }}>Matched to your parsed skills</span>
+                <span className="text-muted small" style={{ fontSize: "0.75rem" }}>Based on your completed profile</span>
               </div>
               <Link to="/jobs?category=RECOMMENDED" className="small text-decoration-none fw-semibold">
                 Explore all matches →
@@ -346,8 +364,14 @@ const Dashboard = () => {
                   </div>
                 ))}
               </div>
+            ) : data?.isProfileComplete ? (
+              <p className="text-muted small mb-0">No current openings match your profile and preferences.</p>
             ) : (
-              <p className="text-muted small mb-0">No active job listings found at the moment.</p>
+              <div className="small text-muted">
+                <p>Complete your profile to see relevant job matches. No random recommendations are shown.</p>
+                <p className="mb-2">Missing: {(data?.missingProfileFields || []).join(", ") || "profile details"}</p>
+                <Link to="/resume" className="btn btn-sm btn-outline-primary">Complete profile</Link>
+              </div>
             )}
           </div>
         </div>
@@ -363,7 +387,7 @@ const Dashboard = () => {
                   <div>
                     <div className="fs-3 mb-1">🏢</div>
                     <h6 className="fw-bold text-dark mb-1">Company Roadmaps</h6>
-                    <p className="text-muted small mb-2">Google, Amazon, Microsoft, Uber interview rounds and patterns.</p>
+                    <p className="text-muted small mb-2">Explore employers, source notes, and suggested preparation plans.</p>
                   </div>
                   <Link to="/companies" className="btn btn-sm btn-outline-primary rounded-pill fw-semibold">
                     Explore Companies →
@@ -413,6 +437,57 @@ const Dashboard = () => {
           </div>
         </div>
       </div>
+
+      <section className="row g-3 mb-4" aria-label="Preparation and tracking">
+        <div className="col-lg-3 col-md-6">
+          <div className="h-100 bg-white border rounded-3 p-3">
+            <h2 className="h6 fw-bold">Continue where you left off</h2>
+            {data?.recentSubmissions?.[0]?.question ? (
+              <>
+                <p className="small text-muted">{data.recentSubmissions[0].question.title}</p>
+                <Link to={`/practice/${data.recentSubmissions[0].question._id}`} className="btn btn-sm btn-outline-primary">Continue practice</Link>
+              </>
+            ) : (
+              <><p className="small text-muted">No recent practice session.</p><Link to="/practice" className="btn btn-sm btn-outline-primary">Open Practice Hub</Link></>
+            )}
+          </div>
+        </div>
+
+        <div className="col-lg-3 col-md-6">
+          <div className="h-100 bg-white border rounded-3 p-3">
+            <h2 className="h6 fw-bold">Company preparation</h2>
+            {data?.companyPreparation?.length ? data.companyPreparation.slice(0, 3).map((item) => (
+              <div key={item.companyId} className="mb-2">
+                <div className="d-flex justify-content-between small"><Link to={`/companies/${item.companyId}`}>{item.company}</Link><span>{item.completed}/{item.total}</span></div>
+                <div className="progress" role="progressbar" aria-label={`${item.company} preparation progress`} aria-valuenow={item.total ? Math.round(item.completed * 100 / item.total) : 0} aria-valuemin="0" aria-valuemax="100">
+                  <div className="progress-bar bg-success" style={{ width: `${item.total ? Math.round(item.completed * 100 / item.total) : 0}%` }} />
+                </div>
+              </div>
+            )) : <p className="small text-muted mb-0">No company checklists started yet.</p>}
+          </div>
+        </div>
+
+        <div className="col-lg-3 col-md-6">
+          <div className="h-100 bg-white border rounded-3 p-3">
+            <h2 className="h6 fw-bold">Saved interview stories</h2>
+            {data?.savedExperiences?.length ? data.savedExperiences.map((story) => (
+              <Link key={story._id} to={`/experiences/${story._id}`} className="d-block small text-truncate mb-2">{story.company}: {story.title}</Link>
+            )) : <p className="small text-muted mb-0">Stories you save will appear here.</p>}
+          </div>
+        </div>
+
+        <div className="col-lg-3 col-md-6">
+          <div className="h-100 bg-white border rounded-3 p-3">
+            <h2 className="h6 fw-bold">Application tracking</h2>
+            {data?.recentApplications?.length ? data.recentApplications.slice(0, 3).map((application) => (
+              <div key={application._id} className="d-flex justify-content-between gap-2 small mb-2">
+                <span className="text-truncate">{application.job?.company || "Job"} · {application.job?.title || "Listing"}</span>
+                <span className="badge bg-light text-dark border">{application.status}</span>
+              </div>
+            )) : <p className="small text-muted mb-0">Tracked applications will appear here.</p>}
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

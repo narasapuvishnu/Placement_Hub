@@ -6,12 +6,14 @@ const ShareExperienceModal = ({ isOpen, onClose, onExperienceSubmitted }) => {
     company: "",
     role: "",
     title: "",
-    outcome: "Offered",
-    batchYear: new Date().getFullYear(),
-    jobType: "Full-Time",
-    overallDifficulty: "Medium",
-    salaryDetails: "",
-    location: "Bangalore, India",
+    outcome: "Not reported",
+    batchYear: "",
+    jobType: "Not reported",
+    experienceLevel: "Not reported",
+    interviewDate: "",
+    overallDifficulty: "Not reported",
+    sourceUrl: "",
+    location: "Not reported",
     summary: "",
     tags: "",
   });
@@ -97,8 +99,8 @@ const ShareExperienceModal = ({ isOpen, onClose, onExperienceSubmitted }) => {
         <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
           <div className="modal-header bg-primary text-white p-4">
             <div>
-              <h5 className="modal-title fw-bold mb-0">✍️ Share Your Interview Experience</h5>
-              <p className="small mb-0 text-white-50">Help your peers by documenting your hiring journey</p>
+                <h5 className="modal-title fw-bold mb-0">Share an interview story</h5>
+                <p className="small mb-0 text-white-50">Only include details you personally experienced. Submissions are reviewed before publication.</p>
             </div>
             <button type="button" className="btn-close btn-close-white" onClick={onClose}></button>
           </div>
@@ -153,16 +155,19 @@ const ShareExperienceModal = ({ isOpen, onClose, onExperienceSubmitted }) => {
                 <div className="col-md-3">
                   <label className="form-label small fw-semibold">Interview Outcome</label>
                   <select name="outcome" className="form-select" value={formData.outcome} onChange={handleChange}>
+                    <option value="Not reported">Not reported</option>
                     <option value="Offered">Offered 🎉</option>
                     <option value="Rejected">Rejected</option>
                     <option value="Pending">Pending</option>
                     <option value="Declined">Declined Offer</option>
+                    <option value="Selected">Selected</option>
                   </select>
                 </div>
 
                 <div className="col-md-3">
                   <label className="form-label small fw-semibold">Overall Difficulty</label>
                   <select name="overallDifficulty" className="form-select" value={formData.overallDifficulty} onChange={handleChange}>
+                    <option value="Not reported">Not reported</option>
                     <option value="Easy">Easy</option>
                     <option value="Medium">Medium</option>
                     <option value="Hard">Hard</option>
@@ -173,38 +178,48 @@ const ShareExperienceModal = ({ isOpen, onClose, onExperienceSubmitted }) => {
                 <div className="col-md-3">
                   <label className="form-label small fw-semibold">Job Type</label>
                   <select name="jobType" className="form-select" value={formData.jobType} onChange={handleChange}>
+                    <option value="Not reported">Not reported</option>
                     <option value="Full-Time">Full-Time</option>
                     <option value="Internship">Internship</option>
                     <option value="Co-Op">Co-Op</option>
+                    <option value="Scholarship">Scholarship program</option>
                   </select>
                 </div>
 
                 <div className="col-md-3">
-                  <label className="form-label small fw-semibold">Batch Year</label>
+                  <label className="form-label small fw-semibold">Graduation batch (if reported)</label>
                   <input
                     type="number"
                     name="batchYear"
                     className="form-control"
                     value={formData.batchYear}
                     onChange={handleChange}
+                    placeholder="Leave blank if unknown"
                   />
                 </div>
               </div>
 
               <div className="row g-3 mb-3">
                 <div className="col-md-6">
-                  <label className="form-label small fw-semibold">Salary / Compensation (Optional)</label>
-                  <input
-                    type="text"
-                    name="salaryDetails"
-                    className="form-control"
-                    placeholder="e.g. ₹28 LPA Base + Stocks"
-                    value={formData.salaryDetails}
-                    onChange={handleChange}
-                  />
+                  <label className="form-label small fw-semibold">Experience level</label>
+                  <select name="experienceLevel" className="form-select" value={formData.experienceLevel} onChange={handleChange}>
+                    <option value="Not reported">Not reported</option>
+                    <option value="Internship">Internship</option>
+                    <option value="Fresher">Fresher</option>
+                    <option value="Entry-level">Entry-level</option>
+                    <option value="Student">Student program</option>
+                  </select>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small fw-semibold">Location</label>
+                  <label className="form-label small fw-semibold">Interview date (if reported)</label>
+                  <input type="date" name="interviewDate" className="form-control" value={formData.interviewDate} onChange={handleChange} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label small fw-semibold">Original source URL (optional)</label>
+                  <input type="url" name="sourceUrl" className="form-control" placeholder="https://..." value={formData.sourceUrl} onChange={handleChange} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label small fw-semibold">Location (if reported)</label>
                   <input
                     type="text"
                     name="location"
@@ -214,6 +229,10 @@ const ShareExperienceModal = ({ isOpen, onClose, onExperienceSubmitted }) => {
                     onChange={handleChange}
                   />
                 </div>
+              </div>
+
+              <div className="alert alert-light border small">
+                Do not include personal contact information or confidential hiring material. Never change the interview date or batch to make a story appear newer.
               </div>
 
               <div className="mb-3">
@@ -317,7 +336,7 @@ const ShareExperienceModal = ({ isOpen, onClose, onExperienceSubmitted }) => {
                 Cancel
               </button>
               <button type="submit" className="btn btn-primary rounded-pill px-4 fw-bold" disabled={submitting}>
-                {submitting ? "Posting..." : "Publish Experience"}
+                {submitting ? "Submitting..." : "Submit for review"}
               </button>
             </div>
           </form>

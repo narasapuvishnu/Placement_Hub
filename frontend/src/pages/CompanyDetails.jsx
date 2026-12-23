@@ -1,21 +1,37 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import BackButton from "../components/BackButton";
+import { AuthContext } from "../context/AuthContext";
+
+const preparationChecklist = [
+  { key: "aptitude", label: "Practice timed aptitude and reasoning sets" },
+  { key: "coding", label: "Practice coding fundamentals and data structures" },
+  { key: "core-cs", label: "Review core computer science and SQL" },
+  { key: "projects", label: "Prepare clear explanations of your projects" },
+  { key: "behavioral", label: "Prepare behavioral examples from your own experience" },
+];
 
 const CompanyDetails = () => {
   const { id } = useParams();
+  const { user } = useContext(AuthContext);
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get("tab") || "rounds";
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [checklist, setChecklist] = useState(preparationChecklist.map((item) => ({ ...item, completed: false })));
+  const [progressError, setProgressError] = useState("");
+  const validTabs = ["rounds", "questions", "jobs", "stories"];
+  const requestedTab = searchParams.get("tab");
+  const activeTab = validTabs.includes(requestedTab) ? requestedTab : "rounds";
 
-  useEffect(() => {
-    const tabFromUrl = searchParams.get("tab");
-    if (tabFromUrl && ["rounds", "questions", "jobs"].includes(tabFromUrl)) {
-      setActiveTab(tabFromUrl);
-    }
-  }, [searchParams]);
+  const selectTab = (tab) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (tab === "rounds") next.delete("tab");
+      else next.set("tab", tab);
+      return next;
+    }, { replace: true });
+  };
 
   useEffect(() => {
     const fetchCompanyDetails = async () => {
@@ -32,6 +48,37 @@ const CompanyDetails = () => {
     fetchCompanyDetails();
   }, [id]);
 
+  useEffect(() => {
+    if (!user) {
+      setChecklist(preparationChecklist.map((item) => ({ ...item, completed: false })));
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    axios.get(`/api/companies/${id}/progress`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((res) => {
+      const saved = new Map((res.data.data || []).map((item) => [item.key, item.completed]));
+      setChecklist(preparationChecklist.map((item) => ({ ...item, completed: saved.get(item.key) || false })));
+    }).catch(() => setProgressError("Preparation progress could not be loaded."));
+  }, [id, user]);
+
+  const updateChecklist = async (key, completed) => {
+    const next = checklist.map((item) => item.key === key ? { ...item, completed } : item);
+    setChecklist(next);
+    setProgressError("");
+    try {
+      await axios.put(`/api/companies/${id}/progress`, {
+        checklist: next.map(({ key: itemKey, completed: isCompleted }) => ({ key: itemKey, completed: isCompleted })),
+      }, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+    } catch {
+      setChecklist(checklist);
+      setProgressError("Progress was not saved. Please try again.");
+    }
+  };
+
   if (loading) {
     return (
       <div className="container py-5 text-center">
@@ -47,54 +94,18 @@ const CompanyDetails = () => {
     return (
       <div className="container py-5 text-center">
         <h4>Company not found</h4>
-        <Link to="/companies" className="btn btn-primary mt-3">
-          Back to Companies
-        </Link>
+        <BackButton fallbackTo="/companies" label="Back to companies" className="btn-primary mt-3" />
       </div>
     );
   }
 
-  const { company, jobs, questions, experiences = [] } = data;
-
-  const getDifficultyBadge = (level) => {
-    switch (level) {
-      case "Easy":
-        return "bg-success";
-      case "Medium":
-        return "bg-primary";
-      case "Hard":
-        return "bg-warning text-dark";
-      case "Very Hard":
-        return "bg-danger";
-      default:
-        return "bg-secondary";
-    }
-  };
-
-  const getRoundTypeBadge = (type) => {
-    switch (type) {
-      case "Online Assessment":
-        return "bg-info text-dark";
-      case "Technical":
-        return "bg-primary";
-      case "System Design":
-      case "Technical & System Design":
-        return "bg-purple text-white";
-      case "HR/Cultural":
-      case "Bar Raiser":
-        return "bg-dark text-white";
-      default:
-        return "bg-secondary";
-    }
-  };
+  const { company, jobs, questions, resources = [], experiences = [] } = data;
 
   return (
     <div className="container py-4">
       {/* Breadcrumb / Back button */}
       <div className="mb-3">
-        <Link to="/companies" className="text-decoration-none text-muted small fw-semibold">
-          ← Back to Companies
-        </Link>
+        <BackButton fallbackTo="/companies" label="Back to companies" className="btn-link text-muted small fw-semibold" />
       </div>
 
       {/* Company Header Card */}
@@ -110,7 +121,12 @@ const CompanyDetails = () => {
                   src={company.logo}
                   alt={company.name}
                   style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                    if (event.currentTarget.nextSibling) event.currentTarget.nextSibling.style.display = "flex";
+                  }}
                 />
+                <span className="company-logo-fallback" style={{ display: "none" }} aria-hidden="true">{company.name[0]}</span>
               </div>
             ) : (
               <div
@@ -123,12 +139,9 @@ const CompanyDetails = () => {
             <div>
               <div className="d-flex align-items-center gap-2 mb-1">
                 <h1 className="h3 fw-bold mb-0 text-dark">{company.name}</h1>
-                <span className={`badge ${getDifficultyBadge(company.difficulty)} rounded-pill px-3`}>
-                  {company.difficulty}
-                </span>
               </div>
               <p className="text-muted small mb-2">
-                {company.industry} • 📍 {company.headquarters}
+                {company.industry}
               </p>
               <div className="d-flex flex-wrap gap-2">
                 {company.website && (
@@ -136,14 +149,21 @@ const CompanyDetails = () => {
                     href={company.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill small"
+                    className="btn btn-outline-secondary btn-sm py-1 px-2 small"
                   >
-                    🌐 Official Careers
+                    Official careers page <span aria-hidden="true">↗</span>
                   </a>
                 )}
-                <span className="badge bg-light text-dark border py-1 px-2 rounded-pill small">
-                  💰 {company.salaryRange}
+                <span className="small text-muted align-self-center">
+                  {company.sourceStatus === "reviewed" && company.reviewedAt
+                    ? `Careers page checked ${new Date(company.reviewedAt).toLocaleDateString()}`
+                    : "Hiring details not verified"}
                 </span>
+              </div>
+              <div className="d-flex flex-wrap gap-2 mt-2">
+                {(company.companyTypes || []).map((type) => (
+                  <span key={type} className="badge bg-light text-secondary border">{type}</span>
+                ))}
               </div>
             </div>
           </div>
@@ -151,8 +171,8 @@ const CompanyDetails = () => {
           <div className="col-md-5 mt-3 mt-md-0 text-md-end">
             <div className="d-inline-flex gap-2">
               <span className="badge bg-primary-subtle text-primary p-2 px-3 rounded-3 text-start">
-                <div className="fs-5 fw-bold">{company.interviewRounds?.length || 0}</div>
-                <div className="small">Rounds</div>
+                <div className="fs-5 fw-bold">{company.evidenceItems?.length || 0}</div>
+                <div className="small">Sourced details</div>
               </span>
               <span className="badge bg-success-subtle text-success p-2 px-3 rounded-3 text-start">
                 <div className="fs-5 fw-bold">{questions?.length || 0}</div>
@@ -183,9 +203,9 @@ const CompanyDetails = () => {
               ? "text-primary border-bottom border-primary border-3"
               : "text-muted"
           }`}
-          onClick={() => setActiveTab("rounds")}
+          onClick={() => selectTab("rounds")}
         >
-          🎯 Interview Roadmap ({company.interviewRounds?.length || 0})
+          Preparation roadmap
         </button>
         <button
           className={`btn pb-3 px-4 fw-semibold rounded-0 border-0 text-nowrap ${
@@ -193,7 +213,7 @@ const CompanyDetails = () => {
               ? "text-primary border-bottom border-primary border-3"
               : "text-muted"
           }`}
-          onClick={() => setActiveTab("questions")}
+          onClick={() => selectTab("questions")}
         >
           💻 Practice Problems ({questions?.length || 0})
         </button>
@@ -203,7 +223,7 @@ const CompanyDetails = () => {
               ? "text-primary border-bottom border-primary border-3"
               : "text-muted"
           }`}
-          onClick={() => setActiveTab("jobs")}
+          onClick={() => selectTab("jobs")}
         >
           💼 Off-Campus Openings ({jobs?.length || 0})
         </button>
@@ -213,57 +233,90 @@ const CompanyDetails = () => {
               ? "text-primary border-bottom border-primary border-3"
               : "text-muted"
           }`}
-          onClick={() => setActiveTab("stories")}
+          onClick={() => selectTab("stories")}
         >
           🗣️ Interview Stories ({experiences?.length || 0})
         </button>
       </div>
 
-      {/* Tab 1: Interview Rounds Roadmap */}
+      {/* Tab 1: Evidence and preparation roadmap */}
       {activeTab === "rounds" && (
-        <div className="space-y-4">
-          <div className="mb-4">
-            <h4 className="fw-bold text-dark mb-1">Hiring Process Breakdown</h4>
-            <p className="text-muted small">
-              Step-by-step breakdown of how {company.name} assesses candidates across technical and behavioral dimensions.
-            </p>
+        <div>
+          <div className="alert alert-info d-flex gap-2 align-items-start">
+            <span className="fw-bold">Hiring process:</span>
+            <span>No employer-confirmed fresher interview process is published on this profile. Check the official careers page for vacancy-specific requirements.</span>
           </div>
-
-          <div className="row g-4">
-            {company.interviewRounds?.map((round, idx) => (
-              <div key={idx} className="col-12">
-                <div className="card border-0 shadow-sm rounded-4 p-4 bg-white position-relative">
-                  <div className="d-flex flex-wrap justify-content-between align-items-center mb-3">
-                    <div className="d-flex align-items-center gap-3">
-                      <div
-                        className="rounded-circle bg-primary text-white fw-bold d-flex align-items-center justify-content-center"
-                        style={{ width: "40px", height: "40px", minWidth: "40px" }}
-                      >
-                        {round.roundNumber || idx + 1}
-                      </div>
-                      <div>
-                        <h5 className="fw-bold mb-0 text-dark">{round.name}</h5>
-                        <span className="small text-muted">Estimated Duration: {round.duration}</span>
-                      </div>
-                    </div>
-                    <span className={`badge ${getRoundTypeBadge(round.roundType)} px-3 py-2 rounded-pill`}>
-                      {round.roundType}
-                    </span>
-                  </div>
-
-                  <p className="text-secondary mb-3">{round.description}</p>
-
-                  {round.tips && (
-                    <div className="p-3 rounded-3 bg-light border-start border-primary border-4">
-                      <div className="fw-semibold text-primary small mb-1">
-                        💡 Insider Preparation Tip:
-                      </div>
-                      <div className="small text-muted">{round.tips}</div>
-                    </div>
-                  )}
-                </div>
+          {(company.evidenceItems || []).map((item, index) => (
+            <article key={`${item.topic}-${index}`} className="border-bottom py-3">
+              <div className="d-flex justify-content-between gap-3 flex-wrap">
+                <h3 className="h6 fw-bold mb-1">{item.topic}</h3>
+                <span className="badge bg-light text-dark border">{item.evidenceType}</span>
               </div>
-            ))}
+              <p className="mb-1 text-secondary">{item.value}</p>
+              {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">Source</a>}
+              {item.reviewedAt && <span className="small text-muted ms-2">Checked {new Date(item.reviewedAt).toLocaleDateString()}</span>}
+            </article>
+          ))}
+
+          <div className="mt-4">
+            <h2 className="h5 fw-bold">Suggested preparation roadmap</h2>
+            <p className="text-muted small">General PlacementHub guidance, not a confirmed {company.name} hiring pattern.</p>
+            <div className="row g-3">
+              {[
+                { title: "Aptitude", text: "Practice arithmetic, logical reasoning, and reading comprehension with timed sets." },
+                { title: "Coding", text: "Review arrays, strings, hash maps, trees, and complexity; solve problems in your preferred language." },
+                { title: "Core CS", text: "Refresh OOP, databases and SQL, operating systems, and networking fundamentals." },
+                { title: "Projects and HR", text: "Explain your own project decisions, contributions, trade-offs, and learning using concrete examples." },
+              ].map((section) => (
+                <div className="col-md-6" key={section.title}>
+                  <section className="h-100 border rounded-3 p-3">
+                    <h3 className="h6 fw-bold">{section.title}</h3>
+                    <p className="small text-secondary mb-0">{section.text}</p>
+                  </section>
+                </div>
+              ))}
+            </div>
+            <section className="mt-4 border-top pt-4" aria-labelledby="company-checklist-title">
+              <div className="d-flex justify-content-between align-items-center gap-3 flex-wrap mb-2">
+                <h2 id="company-checklist-title" className="h5 fw-bold mb-0">Your preparation checklist</h2>
+                <span className="small text-muted">{checklist.filter((item) => item.completed).length} of {checklist.length} complete</span>
+              </div>
+              {!user && <p className="small text-muted">Sign in to save your progress across devices. <Link to="/login">Sign in</Link></p>}
+              {progressError && <p className="small text-danger" role="alert">{progressError}</p>}
+              <div className="row g-2">
+                {checklist.map((item) => (
+                  <label key={item.key} className="col-md-6 d-flex align-items-start gap-2 border rounded-3 p-3">
+                    <input
+                      className="form-check-input mt-1"
+                      type="checkbox"
+                      checked={item.completed}
+                      disabled={!user}
+                      onChange={(event) => updateChecklist(item.key, event.target.checked)}
+                    />
+                    <span className="small">{item.label}</span>
+                  </label>
+                ))}
+              </div>
+            </section>
+            <section className="mt-4 border-top pt-4" aria-labelledby="company-resources-title">
+              <h2 id="company-resources-title" className="h5 fw-bold">Preparation resources</h2>
+              <p className="small text-muted">General PlacementHub resources, not employer-endorsed. Confirm details in the original source.</p>
+              {resources.length ? (
+                <ul className="list-group list-group-flush">
+                  {resources.map((resource) => (
+                    <li key={resource._id} className="list-group-item px-0 d-flex justify-content-between align-items-start gap-3">
+                      <div>
+                        <a href={resource.url} target="_blank" rel="noreferrer" className="fw-semibold">{resource.title}</a>
+                        <p className="small text-muted mb-0">{resource.description}</p>
+                      </div>
+                      <span className="badge bg-light text-secondary border">{resource.source || resource.category}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="small text-muted">No linked resources yet. <Link to="/resources">Browse the resource library</Link>.</p>
+              )}
+            </section>
           </div>
         </div>
       )}
@@ -274,10 +327,10 @@ const CompanyDetails = () => {
           <div className="d-flex justify-content-between align-items-center mb-4">
             <div>
               <h4 className="fw-bold text-dark mb-1">
-                Frequently Asked at {company.name}
+                Related Practice Problems
               </h4>
               <p className="text-muted small mb-0">
-                Problems reported in recent interview assessments at {company.name}.
+                These are linked to the company profile in the practice library; this does not confirm they were asked by the employer.
               </p>
             </div>
             <Link to="/practice" className="btn btn-outline-primary btn-sm rounded-pill px-3">
@@ -358,7 +411,7 @@ const CompanyDetails = () => {
             <div>
               <h4 className="fw-bold text-dark mb-1">Active Job Openings</h4>
               <p className="text-muted small mb-0">
-                Verified vacancies at {company.name} available for direct application.
+                Open job listings currently shown in PlacementHub. Confirm role details and eligibility on the employer site.
               </p>
             </div>
             <Link to="/jobs" className="btn btn-outline-primary btn-sm rounded-pill px-3">
@@ -413,12 +466,12 @@ const CompanyDetails = () => {
         <div>
           <div className="d-flex justify-content-between align-items-center mb-4">
             <div>
-              <h4 className="fw-bold text-dark mb-1">Authentic Interview Stories</h4>
+              <h4 className="fw-bold text-dark mb-1">Candidate Interview Stories</h4>
               <p className="text-muted small mb-0">
-                Round-by-round interview journeys and insider tips from candidate alumni at {company.name}.
+                Candidate-reported accounts. Dates and source status are shown when available.
               </p>
             </div>
-            <Link to="/interview-experiences" className="btn btn-outline-primary btn-sm rounded-pill px-3">
+            <Link to="/experiences" className="btn btn-outline-primary btn-sm rounded-pill px-3">
               Browse All Stories →
             </Link>
           </div>
@@ -426,7 +479,7 @@ const CompanyDetails = () => {
           {experiences?.length === 0 ? (
             <div className="text-center py-5 bg-white rounded-4 border">
               <p className="text-muted">No specific interview stories yet for {company.name}.</p>
-              <Link to="/interview-experiences" className="btn btn-primary btn-sm rounded-pill px-4">
+              <Link to="/experiences" className="btn btn-primary btn-sm rounded-pill px-4">
                 Share the First Experience
               </Link>
             </div>
@@ -448,7 +501,7 @@ const CompanyDetails = () => {
                         </div>
                       </div>
                       <Link
-                        to={`/interview-experiences/${exp._id}`}
+                        to={`/experiences/${exp._id}`}
                         className="btn btn-outline-primary btn-sm rounded-pill px-4 fw-semibold"
                       >
                         Read Full Story →

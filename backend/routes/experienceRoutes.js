@@ -7,12 +7,22 @@ const {
   toggleUpvoteExperience,
   deleteExperience,
   syncStories,
+  getBookmarkedExperiences,
+  toggleExperienceBookmark,
+  reportExperience,
 } = require("../controllers/experienceController");
-const { protect } = require("../middleware/authMiddleware");
+const { protect, admin } = require("../middleware/authMiddleware");
+const { createRateLimiter } = require("../middleware/rateLimitMiddleware");
 
-router.route("/").get(getExperiences).post(protect, createExperience);
-router.route("/sync").get(syncStories).post(syncStories);
+const storyWriteLimiter = createRateLimiter({ max: 8, message: "Too many story submissions. Please try again later." });
+const storyActionLimiter = createRateLimiter({ max: 30, message: "Too many story actions. Please try again later." });
+
+router.route("/").get(getExperiences).post(storyWriteLimiter, protect, createExperience);
+router.get("/bookmarks/me", protect, getBookmarkedExperiences);
+router.route("/sync").post(protect, admin, syncStories);
+router.post("/:id/bookmark", storyActionLimiter, protect, toggleExperienceBookmark);
+router.post("/:id/report", storyActionLimiter, protect, reportExperience);
 router.route("/:id").get(getExperienceById).delete(protect, deleteExperience);
-router.route("/:id/upvote").post(protect, toggleUpvoteExperience);
+router.route("/:id/upvote").post(storyActionLimiter, protect, toggleUpvoteExperience);
 
 module.exports = router;

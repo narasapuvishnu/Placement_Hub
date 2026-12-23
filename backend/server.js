@@ -2,6 +2,7 @@ require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
+const createCorsOriginValidator = require("./utils/corsOrigin");
 
 const app = express();
 
@@ -18,21 +19,27 @@ const allowedOrigins = [
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(null, true); // Allow Vercel preview deployments while keeping credentials
-    },
+    origin: createCorsOriginValidator(allowedOrigins),
     credentials: true,
   })
 );
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
-// Basic Route
+// Basic & Health Routes
 app.get("/", (req, res) => {
   res.json({ message: "Welcome to PlacementHub API" });
+});
+
+app.get("/api/health", (req, res) => {
+  const mongoose = require("mongoose");
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    ok: dbReady,
+    status: dbReady ? "ok" : "degraded",
+    dbReady,
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // Define Routes
@@ -54,42 +61,36 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server started on port ${PORT}`);
 
-  // Background auto-seeding & sync services
-  const { syncExternalJobs } = require("./services/jobSyncService");
-  const { ensureQuestionsSeeded } = require("./services/practiceSeedService");
-  const { syncInterviewStories } = require("./services/experienceSyncService");
-  const { ensureResourcesSeeded } = require("./services/resourceSeedService");
-  const { ensureCompaniesSeeded } = require("./services/companySeedService");
+  if (process.env.DISABLE_STARTUP_SYNC !== "true") {
+    const { syncExternalJobs } = require("./services/jobSyncService");
+    const { ensureQuestionsSeeded } = require("./services/practiceSeedService");
+    const { ensureResourcesSeeded } = require("./services/resourceSeedService");
+    const { ensureCompanyCatalogSeeded } = require("./services/companyCatalog");
 
-  // Run initial sync 5 seconds after server start so DB is connected
-  setTimeout(async () => {
-    try {
-      console.log("[AutoSync] Performing initial boot data synchronization...");
-      await Promise.allSettled([
-        ensureQuestionsSeeded(),
-        ensureResourcesSeeded(),
-        ensureCompaniesSeeded(),
-        syncInterviewStories(),
-        syncExternalJobs(),
-      ]);
-      console.log("[AutoSync] Initial boot synchronization complete!");
-    } catch (err) {
-      console.error("[AutoSync] Boot sync error:", err.message);
-    }
-  }, 5000);
+    setTimeout(async () => {
+      try {
+        console.log("[AutoSync] Performing initial boot data synchronization...");
+        await Promise.allSettled([
+          ensureQuestionsSeeded(),
+          ensureResourcesSeeded(),
+          ensureCompanyCatalogSeeded(),
+          syncExternalJobs(),
+        ]);
+        console.log("[AutoSync] Initial boot synchronization complete!");
+      } catch (err) {
+        console.error("[AutoSync] Boot sync error:", err.message);
+      }
+    }, 5000);
 
-  // Auto-update every 6 hours
-  const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
-  setInterval(async () => {
-    console.log("[AutoSync] Running scheduled 6-hour system sync (Jobs, Stories, Catalog)...");
-    try {
-      await Promise.allSettled([
-        syncExternalJobs(),
-        syncInterviewStories(),
-      ]);
-    } catch (err) {
-      console.error("[AutoSync] Scheduled sync error:", err.message);
-    }
-  }, SIX_HOURS_MS);
+    const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+    setInterval(async () => {
+      console.log("[AutoSync] Running scheduled 6-hour job sync...");
+      try {
+        await syncExternalJobs();
+      } catch (err) {
+        console.error("[AutoSync] Scheduled sync error:", err.message);
+      }
+    }, SIX_HOURS_MS);
+  }
 });
 

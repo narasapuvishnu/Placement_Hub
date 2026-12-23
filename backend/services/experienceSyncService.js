@@ -1,5 +1,4 @@
 const Experience = require("../models/Experience");
-const User = require("../models/User");
 
 const defaultExperiences = [
   // 1. Google SDE-1 / L3
@@ -859,82 +858,15 @@ const defaultExperiences = [
 
 let isSeedingExperiences = false;
 
-/**
- * Automatically seeds default high-value interview stories if none or few exist
- */
+// Legacy sample reports remain in this module for reference but are never inserted automatically.
 const ensureExperiencesSeeded = async () => {
-  try {
-    const count = await Experience.countDocuments();
-    if (count < defaultExperiences.length && !isSeedingExperiences) {
-      isSeedingExperiences = true;
-      console.log(`[Experience] Auto-seeding interview experiences (current: ${count}, required: ${defaultExperiences.length})...`);
-
-      // Find or create a verified system mentor/alumni author
-      let mentorUser = await User.findOne({ email: "alumni.mentor@placementhub.dev" });
-      if (!mentorUser) {
-        mentorUser = await User.create({
-          name: "PlacementHub Alumni Network",
-          email: "alumni.mentor@placementhub.dev",
-          password: "system_generated_alumni_safe_pass_2026",
-          role: "Student",
-        });
-        console.log("[Experience] Created default alumni mentor author account.");
-      }
-
-      for (const exp of defaultExperiences) {
-        await Experience.findOneAndUpdate(
-          { title: exp.title },
-          { ...exp, user: mentorUser._id },
-          { upsert: true, new: true }
-        );
-      }
-
-      console.log(`[Experience] Successfully seeded ${defaultExperiences.length} interview experiences!`);
-      isSeedingExperiences = false;
-    }
-  } catch (err) {
-    console.error("[Experience] Auto-seed error:", err.message);
-    isSeedingExperiences = false;
-  }
+  return Experience.countDocuments();
 };
 
-/**
- * Sync function to pull and refresh fresh interview stories from company hiring cycles
- */
 const syncInterviewStories = async () => {
-  console.log("[ExperienceSync] Triggering interview stories verification & sync...");
-  
-  // Ensure mentor user exists
-  let mentorUser = await User.findOne({ email: "alumni.mentor@placementhub.dev" });
-  if (!mentorUser) {
-    mentorUser = await User.create({
-      name: "PlacementHub Alumni Network",
-      email: "alumni.mentor@placementhub.dev",
-      password: "system_generated_alumni_safe_pass_2026",
-      role: "Student",
-    });
-  }
-
-  // Upsert all high-value curated real-world experiences
-  for (const exp of defaultExperiences) {
-    await Experience.findOneAndUpdate(
-      { title: exp.title },
-      { ...exp, user: mentorUser._id },
-      { upsert: true, new: true }
-    );
-  }
-
-  const currentYear = new Date().getFullYear();
-  await Experience.updateMany(
-    { batchYear: { $lt: currentYear } },
-    { $set: { batchYear: currentYear } }
-  );
-
-  const total = await Experience.countDocuments();
   return {
-    success: true,
-    totalStories: total,
-    syncedAt: new Date(),
+    success: false,
+    message: "Story import is disabled until source attribution and moderation are implemented.",
   };
 };
 

@@ -12,6 +12,21 @@ const InterviewRoundSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const CompanyEvidenceSchema = new mongoose.Schema(
+  {
+    topic: { type: String, required: true, trim: true },
+    value: { type: String, required: true, trim: true },
+    evidenceType: {
+      type: String,
+      enum: ["Employer-confirmed", "Candidate-reported", "Preparation-suggestion"],
+      required: true,
+    },
+    sourceUrl: { type: String, default: "" },
+    reviewedAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
 const CompanySchema = new mongoose.Schema(
   {
     name: {
@@ -32,6 +47,10 @@ const CompanySchema = new mongoose.Schema(
       type: String,
       default: "Technology",
     },
+    companyTypes: [{
+      type: String,
+      enum: ["Service-based", "Product-based", "Startup", "Multinational", "Indian IT"],
+    }],
     headquarters: {
       type: String,
       default: "Global",
@@ -58,8 +77,15 @@ const CompanySchema = new mongoose.Schema(
     ],
     salaryRange: {
       type: String,
-      default: "Competitive",
+      default: "",
     },
+    evidenceItems: [CompanyEvidenceSchema],
+    sourceStatus: {
+      type: String,
+      enum: ["reviewed", "unreviewed", "unverified-legacy"],
+      default: "unverified-legacy",
+    },
+    reviewedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

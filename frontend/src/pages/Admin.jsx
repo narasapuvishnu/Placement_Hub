@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import axios from "axios";
 
 const Admin = () => {
@@ -11,6 +11,8 @@ const Admin = () => {
   const [questions, setQuestions] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [applications, setApplications] = useState([]);
+  const [experiences, setExperiences] = useState([]);
+  const [reportedExperiences, setReportedExperiences] = useState([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ type: "", message: "" });
 
@@ -75,6 +77,12 @@ const Admin = () => {
       } else if (activeTab === "applications") {
         const res = await axios.get("/api/admin/applications", { headers: authHeaders });
         if (res.data.success) setApplications(res.data.data);
+      } else if (activeTab === "experiences") {
+        const res = await axios.get("/api/admin/experiences/review", { headers: authHeaders });
+        if (res.data.success) setExperiences(res.data.data);
+      } else if (activeTab === "reports") {
+        const res = await axios.get("/api/admin/experiences/reports", { headers: authHeaders });
+        if (res.data.success) setReportedExperiences(res.data.data);
       }
     } catch (err) {
       console.error("Admin fetch error:", err);
@@ -173,6 +181,18 @@ const Admin = () => {
     }
   };
 
+  const handleModerateExperience = async (id, moderationStatus) => {
+    const action = moderationStatus.toLowerCase();
+    if (!window.confirm(`Are you sure you want to ${action} this story?`)) return;
+    try {
+      await axios.put(`/api/admin/experiences/${id}/moderation`, { moderationStatus }, { headers: authHeaders });
+      setExperiences((current) => current.filter((experience) => experience._id !== id));
+      setFeedback({ type: "success", message: `Story ${action}.` });
+    } catch (err) {
+      setFeedback({ type: "danger", message: err.response?.data?.message || "Could not update story moderation." });
+    }
+  };
+
   if (user?.role !== "Admin") {
     return (
       <div className="container py-5 text-center">
@@ -183,9 +203,7 @@ const Admin = () => {
             You are logged in as a <strong>{user?.role || "Student"}</strong>. Switch to an admin account to manage placement listings, questions, and candidate applications.
           </p>
           <div className="alert alert-light border small text-start mb-4">
-            <strong>Admin Demo Login:</strong><br />
-            Email: <code>admin@placementhub.com</code><br />
-            Password: <code>admin123</code>
+            Admin access must be granted by a trusted administrator. PlacementHub does not provide public demo credentials.
           </div>
           <Link to="/login" className="btn btn-primary rounded-pill px-4 fw-semibold">
             Login as Admin
@@ -250,6 +268,18 @@ const Admin = () => {
           onClick={() => setActiveTab("applications")}
         >
           📝 Candidate Applications ({applications.length || stats?.counts?.applications || 0})
+        </button>
+        <button
+          className={`btn rounded-pill px-4 fw-semibold ${activeTab === "experiences" ? "btn-primary" : "btn-light border"}`}
+          onClick={() => setActiveTab("experiences")}
+        >
+          Story Review ({experiences.length})
+        </button>
+        <button
+          className={`btn rounded-pill px-4 fw-semibold ${activeTab === "reports" ? "btn-primary" : "btn-light border"}`}
+          onClick={() => setActiveTab("reports")}
+        >
+          Story Reports ({reportedExperiences.length})
         </button>
       </div>
 
@@ -637,6 +667,54 @@ const Admin = () => {
             <p className="text-muted small mb-0">No job applications recorded yet.</p>
           )}
         </div>
+      )}
+
+      {activeTab === "experiences" && (
+        <section className="bg-white border rounded-3 p-4" aria-labelledby="story-review-title">
+          <h2 id="story-review-title" className="h5 fw-bold mb-3">Pending interview stories ({experiences.length})</h2>
+          {experiences.length ? experiences.map((experience) => (
+            <article key={experience._id} className="border rounded-3 p-3 mb-3">
+              <div className="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                <div>
+                  <h3 className="h6 fw-bold mb-1">{experience.title}</h3>
+                  <p className="small text-muted mb-2">{experience.company} · {experience.role} · Submitted {new Date(experience.createdAt).toLocaleDateString()}</p>
+                  {experience.interviewDate && <p className="small text-muted mb-2">Interview date: {new Date(experience.interviewDate).toLocaleDateString()}</p>}
+                  <p className="small mb-2">{experience.summary}</p>
+                  {experience.sourceUrl && <a href={experience.sourceUrl} target="_blank" rel="noreferrer" className="small">Open source report ↗</a>}
+                  <div className="small text-muted mt-2">Author: {experience.user?.name || "Editorial source"}{experience.user?.email ? ` (${experience.user.email})` : ""}</div>
+                </div>
+                <div className="d-flex gap-2">
+                  <button type="button" className="btn btn-sm btn-success" onClick={() => handleModerateExperience(experience._id, "Published")}>Publish</button>
+                  <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => handleModerateExperience(experience._id, "Rejected")}>Reject</button>
+                  <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => handleModerateExperience(experience._id, "Archived")}>Archive</button>
+                </div>
+              </div>
+            </article>
+          )) : <p className="small text-muted mb-0">No stories are waiting for review.</p>}
+        </section>
+      )}
+
+      {activeTab === "reports" && (
+        <section className="bg-white border rounded-3 p-4" aria-labelledby="story-reports-title">
+          <h2 id="story-reports-title" className="h5 fw-bold mb-3">Reported interview stories ({reportedExperiences.length})</h2>
+          {reportedExperiences.length ? reportedExperiences.map((experience) => (
+            <article key={experience._id} className="border rounded-3 p-3 mb-3">
+              <div className="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                <div>
+                  <h3 className="h6 fw-bold mb-1">{experience.title}</h3>
+                  <p className="small text-muted">{experience.company} · {experience.role} · {experience.moderationStatus || "Legacy"}</p>
+                  {experience.sourceUrl && <a href={experience.sourceUrl} target="_blank" rel="noreferrer" className="small d-block mb-2">Open source ↗</a>}
+                  {experience.reports?.map((report, index) => (
+                    <p className="small mb-1" key={`${report.user?._id || "report"}-${index}`}>
+                      <strong>{report.user?.name || "User"}:</strong> {report.reason}
+                    </p>
+                  ))}
+                </div>
+                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => handleModerateExperience(experience._id, "Archived")}>Archive story</button>
+              </div>
+            </article>
+          )) : <p className="small text-muted mb-0">No user reports are waiting for review.</p>}
+        </section>
       )}
     </div>
   );

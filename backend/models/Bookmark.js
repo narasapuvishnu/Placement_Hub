@@ -9,7 +9,7 @@ const bookmarkSchema = new mongoose.Schema(
     },
     itemType: {
       type: String,
-      enum: ["question", "resource", "job"],
+      enum: ["question", "resource", "job", "company", "experience"],
       required: true,
     },
     itemId: {

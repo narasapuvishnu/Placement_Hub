@@ -1,20 +1,31 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import { AuthContext } from "../context/AuthContext";
 
 const Practice = () => {
   const { user } = useContext(AuthContext);
+  const [listReturnState] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("placementhub:practice:return");
+      if (!saved) return null;
+      sessionStorage.removeItem("placementhub:practice:return");
+      return JSON.parse(saved);
+    } catch {
+      return null;
+    }
+  });
+  const restorePosition = useRef(true);
   const [questions, setQuestions] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Filters
-  const [category, setCategory] = useState("All");
-  const [difficulty, setDifficulty] = useState("All");
-  const [company, setCompany] = useState("All");
-  const [topic, setTopic] = useState("All");
-  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState(listReturnState?.category || "All");
+  const [difficulty, setDifficulty] = useState(listReturnState?.difficulty || "All");
+  const [company, setCompany] = useState(listReturnState?.company || "All");
+  const [topic, setTopic] = useState(listReturnState?.topic || "All");
+  const [search, setSearch] = useState(listReturnState?.search || "");
 
   const categories = ["All", "DSA", "System Design", "SQL", "Aptitude"];
   const companies = ["All", "Google", "Amazon", "Microsoft", "Uber"];
@@ -26,7 +37,14 @@ const Practice = () => {
 
   useEffect(() => {
     fetchQuestions();
-  }, [category, difficulty, company, topic]);
+  }, [category, difficulty, company, topic, search]);
+
+  useEffect(() => {
+    if (!loading && listReturnState && restorePosition.current) {
+      restorePosition.current = false;
+      requestAnimationFrame(() => window.scrollTo(0, Number(listReturnState.scrollY) || 0));
+    }
+  }, [loading, listReturnState]);
 
   useEffect(() => {
     if (user) {
@@ -72,6 +90,17 @@ const Practice = () => {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     fetchQuestions();
+  };
+
+  const rememberPracticeList = () => {
+    sessionStorage.setItem("placementhub:practice:return", JSON.stringify({
+      scrollY: window.scrollY,
+      category,
+      difficulty,
+      company,
+      topic,
+      search,
+    }));
   };
 
   const handleCategoryChange = (nextCategory) => {
@@ -323,6 +352,8 @@ const Practice = () => {
                       <div>
                         <Link
                           to={`/practice/${q._id}`}
+                          state={{ backTo: "/practice" }}
+                          onClick={rememberPracticeList}
                           className="fw-bold text-dark text-decoration-none hover-primary"
                         >
                           {q.title}
@@ -366,6 +397,8 @@ const Practice = () => {
                     <td className="text-end pe-4">
                       <Link
                         to={`/practice/${q._id}`}
+                        state={{ backTo: "/practice" }}
+                        onClick={rememberPracticeList}
                         className={`btn btn-sm rounded-pill px-4 fw-semibold ${
                           q.isSolved ? "btn-outline-success" : "btn-primary"
                         }`}

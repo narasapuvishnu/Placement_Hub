@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from "react";
 import { useParams, Link } from "react-router-dom";
 import axios from "axios";
 import { AuthContext } from "../context/AuthContext";
+import BackButton from "../components/BackButton";
 
 const JobDetails = () => {
   const { id } = useParams();
@@ -82,9 +83,7 @@ const JobDetails = () => {
     return (
       <div className="accio-portal-container mt-4">
         <div className="alert alert-danger">{error || "Job not found"}</div>
-        <Link to="/jobs" className="btn btn-outline-primary">
-          &larr; Back to Jobs
-        </Link>
+        <BackButton fallbackTo="/jobs" label="Back to jobs" className="btn-outline-primary" />
       </div>
     );
   }
@@ -93,9 +92,7 @@ const JobDetails = () => {
     <div className="accio-portal-container">
       {/* Top Breadcrumb */}
       <div className="mb-3 d-flex align-items-center justify-content-between">
-        <Link to="/jobs" className="text-decoration-none fw-semibold text-secondary">
-          &larr; Back to All Jobs
-        </Link>
+        <BackButton fallbackTo="/jobs" label="Back to jobs" className="btn-link text-secondary p-0" />
         <span className="badge bg-light text-dark border">
           Category: <strong>{job.category || "OFF_CAMPUS"}</strong>
         </span>
@@ -163,11 +160,11 @@ const JobDetails = () => {
               ) : isApplied ? (
                 "✓ Applied (Re-open Portal ↗)"
               ) : (
-                "Apply on Official Portal ↗"
+                "Open application link ↗"
               )}
             </button>
             <div className="small text-muted mt-2 text-center text-lg-end">
-              Verified application link from {job.source || "hiring portal"}
+              External link from {job.source || "listing source"}. Confirm the current vacancy before applying.
             </div>
           </div>
         </div>
@@ -221,9 +218,9 @@ const JobDetails = () => {
             <div className="p-3 bg-light rounded-3 border">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
-                  <div className="small text-muted text-uppercase fw-bold">Estimated Compensation</div>
+                  <div className="small text-muted text-uppercase fw-bold">Compensation listed on this job</div>
                   <div className="h4 fw-bold text-success mb-0">
-                    {job.salary || "Best In Industry (Competitive)"}
+                    {job.salary && job.salary !== "Not Disclosed" ? job.salary : "Not disclosed"}
                   </div>
                 </div>
                 <div className="text-end">
@@ -305,7 +302,7 @@ const JobDetails = () => {
               <div className="small text-muted mt-1">
                 {isApplied
                   ? "We have recorded your application in PlacementHub. You can re-visit the company portal anytime."
-                  : "Clicking apply will take you directly to the verified external career application form."}
+                  : "The link opens an external application page. Confirm the role is still open and review the employer's terms."}
               </div>
             </div>
 

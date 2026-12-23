@@ -1,6 +1,6 @@
 import React, { useState, useContext, useRef, useEffect } from "react";
 import axios from "axios";
-import { MessageSquare, X, Send, Trash2, Sparkles, Copy, Check } from "lucide-react";
+import { MessageSquare, X, Send, Trash2, Sparkles, Copy, Check, RotateCcw } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 
 const STARTER_QUESTIONS = [
@@ -9,6 +9,62 @@ const STARTER_QUESTIONS = [
   "Explain the difference between SQL INNER JOIN and LEFT JOIN.",
   "Prepare a 30-day placement preparation roadmap.",
 ];
+
+const renderInlineMarkdown = (text) => {
+  const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code key={i} className="bg-light text-danger px-1 rounded" style={{ fontSize: "0.85em" }}>
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+};
+
+const FormattedMessage = ({ content }) => {
+  const blocks = String(content || "").split(/(```[\s\S]*?```)/g);
+  return (
+    <div className="d-flex flex-column gap-2">
+      {blocks.map((block, idx) => {
+        if (block.startsWith("```") && block.endsWith("```")) {
+          const inner = block.slice(3, -3).replace(/^[a-zA-Z]+\n/, "");
+          return (
+            <pre
+              key={idx}
+              className="bg-dark text-light p-2 rounded-2 mb-0 overflow-auto"
+              style={{ fontSize: "11.5px" }}
+            >
+              <code>{inner.trim()}</code>
+            </pre>
+          );
+        }
+        const lines = block.split("\n").filter((l) => l.trim() !== "");
+        return (
+          <div key={idx} className="d-flex flex-column gap-1">
+            {lines.map((line, lIdx) => {
+              const trimmed = line.trim();
+              if (/^[-*]\s+/.test(trimmed)) {
+                return (
+                  <div key={lIdx} className="d-flex gap-1 ps-1">
+                    <span>•</span>
+                    <span>{renderInlineMarkdown(trimmed.replace(/^[-*]\s+/, ""))}</span>
+                  </div>
+                );
+              }
+              return <div key={lIdx}>{renderInlineMarkdown(trimmed)}</div>;
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 const PlacementHubChatbot = () => {
   const { user } = useContext(AuthContext);
@@ -24,6 +80,7 @@ const PlacementHubChatbot = () => {
   const [loading, setLoading] = useState(false);
   const [includeProfile, setIncludeProfile] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState(null);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState("");
   const endRef = useRef(null);
 
   useEffect(() => {
@@ -32,13 +89,16 @@ const PlacementHubChatbot = () => {
     }
   }, [messages, open]);
 
-  const sendMessage = async (text) => {
+  const sendMessage = async (text, isRetry = false) => {
     const trimmed = (text || input).trim();
     if (!trimmed || loading) return;
 
-    const nextMessages = [...messages, { role: "user", content: trimmed }];
-    setMessages(nextMessages);
-    setInput("");
+    const nextMessages = isRetry ? messages : [...messages, { role: "user", content: trimmed }];
+    if (!isRetry) {
+      setMessages(nextMessages);
+      setInput("");
+    }
+    setLastFailedPrompt("");
     setLoading(true);
 
     try {
@@ -57,12 +117,17 @@ const PlacementHubChatbot = () => {
         ...prev,
         { role: "assistant", content: res.data?.reply || "No response received." },
       ]);
-    } catch {
+    } catch (err) {
+      setLastFailedPrompt(trimmed);
+      const isRateLimit = err.response?.status === 429;
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: "Sorry, I couldn't reach the AI service right now. Please try again.",
+          isError: true,
+          content: isRateLimit
+            ? "**Offline Fallback:** The backend is currently waking up (HTTP 429). Meanwhile, you can explore **Companies → Interview Roadmaps**, **Practice Hub**, or **Resources** directly in the app, or click Retry below."
+            : "**Offline Fallback:** I couldn't reach the AI service right now. You can still browse **Companies**, **Practice Hub**, and **Resources**, or click Retry below.",
         },
       ]);
     } finally {
@@ -77,6 +142,7 @@ const PlacementHubChatbot = () => {
   };
 
   const clearHistory = () => {
+    setLastFailedPrompt("");
     setMessages([
       {
         role: "assistant",
@@ -101,8 +167,8 @@ const PlacementHubChatbot = () => {
         <div
           className="card shadow-lg border-0 rounded-4 overflow-hidden d-flex flex-column"
           style={{
-            width: "min(380px, calc(100vw - 32px))",
-            height: "min(540px, calc(100vh - 80px))",
+            width: "min(390px, calc(100vw - 32px))",
+            height: "min(550px, calc(100vh - 80px))",
           }}
         >
           {/* Header */}
@@ -146,11 +212,25 @@ const PlacementHubChatbot = () => {
                     ? "bg-primary text-white align-self-end"
                     : "bg-white border text-dark align-self-start"
                 }`}
-                style={{ maxWidth: "88%", whiteSpace: "pre-wrap" }}
+                style={{ maxWidth: "90%" }}
               >
-                <div>{msg.content}</div>
+                {msg.role === "user" ? (
+                  <div style={{ whiteSpace: "pre-wrap" }}>{msg.content}</div>
+                ) : (
+                  <FormattedMessage content={msg.content} />
+                )}
                 {msg.role === "assistant" && idx > 0 && (
-                  <div className="text-end mt-1">
+                  <div className="d-flex justify-content-end align-items-center gap-2 mt-1">
+                    {msg.isError && lastFailedPrompt && idx === messages.length - 1 && (
+                      <button
+                        type="button"
+                        className="btn btn-link btn-sm p-0 text-primary text-decoration-none d-inline-flex align-items-center gap-1"
+                        style={{ fontSize: "11px" }}
+                        onClick={() => sendMessage(lastFailedPrompt, true)}
+                      >
+                        <RotateCcw size={11} /> Retry
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-link btn-sm p-0 text-muted"

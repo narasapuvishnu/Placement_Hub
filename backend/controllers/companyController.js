@@ -2,7 +2,40 @@ const mongoose = require("mongoose");
 const Company = require("../models/Company");
 const Job = require("../models/Job");
 const Question = require("../models/Question");
-const { ensureCompaniesSeeded: ensureExpandedCompaniesSeeded } = require("../services/companySeedService");
+const Resource = require("../models/Resource");
+const User = require("../models/User");
+const Bookmark = require("../models/Bookmark");
+const CompanyPreparationProgress = require("../models/CompanyPreparationProgress");
+const { companyCatalog } = require("../services/companyCatalog");
+const { normalizeCompanyChecklist } = require("../utils/companyProgress");
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const toPublicCompany = (company) => {
+  const record = typeof company.toObject === "function" ? company.toObject() : company;
+  const catalogEntry = companyCatalog.find(
+    (entry) => entry.name.toLowerCase() === record.name.toLowerCase()
+  );
+  const isReviewed = record.sourceStatus === "reviewed";
+
+  return {
+    ...record,
+    description: isReviewed
+      ? record.description
+      : `Explore open roles and locations on ${record.name}'s careers site. Eligibility and hiring steps vary by vacancy.`,
+    website: record.website || catalogEntry?.website || "",
+    logo: record.logo || catalogEntry?.logo || "",
+    headquarters: isReviewed ? record.headquarters : "Not specified",
+    companyTypes: record.companyTypes?.length ? record.companyTypes : catalogEntry?.companyTypes || [],
+    evidenceItems: record.evidenceItems || [],
+    interviewRounds: [],
+    hiringRoles: [],
+    frequentTopics: [],
+    salaryRange: "",
+    difficulty: null,
+    sourceStatus: record.sourceStatus || "unverified-legacy",
+  };
+};
 
 const defaultCompanies = [
   {
@@ -144,61 +177,39 @@ const defaultCompanies = [
   }
 ];
 
-// Helper to auto-seed companies if missing
-const ensureCompaniesSeeded = async () => {
-  try {
-    const count = await Company.countDocuments();
-    if (count < 8) {
-      for (const comp of defaultCompanies) {
-        await Company.findOneAndUpdate({ name: comp.name }, comp, { upsert: true, new: true });
-      }
-    }
-  } catch (e) {
-    console.error("Auto-seed error:", e.message);
-  }
-};
-
-// Auto run on load
-ensureCompaniesSeeded();
-
 // @desc    Get all companies with optional filter/search
 // @route   GET /api/companies
 // @access  Public
 exports.getCompanies = async (req, res) => {
   try {
-    await ensureCompaniesSeeded();
-    const companyCount = await Company.countDocuments();
-    if (companyCount < 15) {
-      await ensureExpandedCompaniesSeeded();
-    }
-
-    const { search, industry, difficulty } = req.query;
+    const { search, industry, companyType, sort } = req.query;
     let query = {};
 
-    if (search) {
-      query.name = { $regex: search, $options: "i" };
+    if (typeof search === "string" && search.trim()) {
+      query.name = { $regex: escapeRegex(search.trim().slice(0, 100)), $options: "i" };
     }
-    if (industry && industry !== "All") {
-      query.industry = industry;
+    if (typeof industry === "string" && industry !== "All") {
+      query.industry = industry.slice(0, 80);
     }
-    if (difficulty && difficulty !== "All") {
-      query.difficulty = difficulty;
+    if (["Service-based", "Product-based", "Startup", "Multinational", "Indian IT"].includes(companyType)) {
+      query.companyTypes = companyType;
     }
 
-    const rawCompanies = await Company.find(query).sort({ name: 1 }).lean();
+    const sortQuery = sort === "newest" ? { createdAt: -1, name: 1 } : { name: 1 };
+    const rawCompanies = await Company.find(query).sort(sortQuery).limit(100).lean();
 
     // Enrich each company with top repeated practice questions and open positions
     const companies = await Promise.all(
       rawCompanies.map(async (comp) => {
         const [relatedQuestions, relatedJobs] = await Promise.all([
           Question.find({
-            companies: { $regex: new RegExp(`^${comp.name}$`, "i") },
+            companies: { $regex: new RegExp(`^${escapeRegex(comp.name)}$`, "i") },
           })
             .select("title difficulty category tags")
             .limit(3)
             .lean(),
           Job.find({
-            company: { $regex: new RegExp(`^${comp.name}$`, "i") },
+            company: { $regex: new RegExp(`^${escapeRegex(comp.name)}$`, "i") },
             status: "Open",
           })
             .select("title location experience employmentType applyUrl")
@@ -208,16 +219,16 @@ exports.getCompanies = async (req, res) => {
 
         const [totalQuestionsCount, totalJobsCount] = await Promise.all([
           Question.countDocuments({
-            companies: { $regex: new RegExp(`^${comp.name}$`, "i") },
+            companies: { $regex: new RegExp(`^${escapeRegex(comp.name)}$`, "i") },
           }),
           Job.countDocuments({
-            company: { $regex: new RegExp(`^${comp.name}$`, "i") },
+            company: { $regex: new RegExp(`^${escapeRegex(comp.name)}$`, "i") },
             status: "Open",
           }),
         ]);
 
         return {
-          ...comp,
+          ...toPublicCompany(comp),
           repeatedQuestions: relatedQuestions,
           totalQuestionsCount,
           openPositions: relatedJobs,
@@ -246,7 +257,7 @@ exports.getCompanyById = async (req, res) => {
     }
     if (!company) {
       company = await Company.findOne({
-        name: { $regex: new RegExp(`^${identifier}$`, "i") },
+        name: { $regex: new RegExp(`^${escapeRegex(identifier)}$`, "i") },
       });
     }
 
@@ -254,31 +265,114 @@ exports.getCompanyById = async (req, res) => {
       return res.status(404).json({ msg: "Company not found" });
     }
 
+    company = toPublicCompany(company);
+
     // Fetch related active jobs for this company
     const jobs = await Job.find({
-      company: { $regex: new RegExp(`^${company.name}$`, "i") },
+      company: { $regex: new RegExp(`^${escapeRegex(company.name)}$`, "i") },
+      status: "Open",
     }).sort({ createdAt: -1 });
 
     // Fetch related practice questions tagged with this company
     const questions = await Question.find({
-      companies: { $regex: new RegExp(`^${company.name}$`, "i") },
+      companies: { $regex: new RegExp(`^${escapeRegex(company.name)}$`, "i") },
     });
+
+    const resources = await Resource.find({
+      $or: [
+        { category: "Career" },
+        { tags: { $in: [company.name, company.industry] } },
+      ],
+    }).select("title resourceType category description url source tags").sort({ featured: -1, createdAt: -1 }).limit(6).lean();
 
     // Fetch authentic interview stories and experiences for this company
     const Experience = require("../models/Experience");
+    const legacyAuthor = await User.findOne({ email: "alumni.mentor@placementhub.dev" }).select("_id");
     const experiences = await Experience.find({
-      company: { $regex: new RegExp(`^${company.name}$`, "i") },
+      company: { $regex: new RegExp(`^${escapeRegex(company.name)}$`, "i") },
+      ...(legacyAuthor ? { user: { $ne: legacyAuthor._id } } : {}),
+      $or: [{ moderationStatus: "Published" }, { moderationStatus: { $exists: false } }],
     }).sort({ createdAt: -1 });
 
     res.json({
       company,
       jobs,
       questions,
+      resources,
       experiences,
     });
   } catch (err) {
     console.error(err.message);
     res.status(500).json({ msg: "Server error" });
+  }
+};
+
+exports.getCompanyPreparationProgress = async (req, res) => {
+  try {
+    const company = await Company.findById(req.params.id).select("_id");
+    if (!company) return res.status(404).json({ success: false, message: "Company not found" });
+
+    const progress = await CompanyPreparationProgress.findOne({
+      user: req.user._id,
+      company: company._id,
+    }).select("checklist").lean();
+
+    res.json({ success: true, data: progress?.checklist || [] });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Unable to load preparation progress" });
+  }
+};
+
+exports.updateCompanyPreparationProgress = async (req, res) => {
+  const checklist = normalizeCompanyChecklist(req.body?.checklist);
+  if (!checklist) {
+    return res.status(400).json({ success: false, message: "Checklist items are invalid" });
+  }
+
+  try {
+    const company = await Company.findById(req.params.id).select("_id");
+    if (!company) return res.status(404).json({ success: false, message: "Company not found" });
+
+    const progress = await CompanyPreparationProgress.findOneAndUpdate(
+      { user: req.user._id, company: company._id },
+      { $set: { checklist } },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    ).select("checklist");
+
+    res.json({ success: true, data: progress.checklist });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Unable to save preparation progress" });
+  }
+};
+
+exports.getBookmarkedCompanies = async (req, res) => {
+  try {
+    const bookmarks = await Bookmark.find({ user: req.user._id, itemType: "company" })
+      .select("itemId")
+      .lean();
+    res.json({ success: true, data: bookmarks.map((bookmark) => bookmark.itemId.toString()) });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Unable to load saved companies" });
+  }
+};
+
+exports.toggleCompanyBookmark = async (req, res) => {
+  try {
+    const company = await Company.findById(req.params.id).select("_id");
+    if (!company) return res.status(404).json({ success: false, message: "Company not found" });
+
+    const filter = { user: req.user._id, itemType: "company", itemId: company._id };
+    const existing = await Bookmark.findOne(filter);
+    if (existing) {
+      await existing.deleteOne();
+      return res.json({ success: true, saved: false });
+    }
+
+    await Bookmark.create(filter);
+    return res.json({ success: true, saved: true });
+  } catch (error) {
+    if (error.code === 11000) return res.json({ success: true, saved: true });
+    res.status(500).json({ success: false, message: "Unable to update saved company" });
   }
 };
 

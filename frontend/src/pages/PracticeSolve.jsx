@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from "react";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { AuthContext } from "../context/AuthContext";
+import BackButton from "../components/BackButton";
 
 const PracticeSolve = () => {
   const { id } = useParams();
@@ -525,9 +526,7 @@ const PracticeSolve = () => {
     return (
       <div className="container py-5 text-center">
         <h4>Problem not found</h4>
-        <Link to="/practice" className="btn btn-primary mt-3">
-          Back to Practice Hub
-        </Link>
+        <BackButton fallbackTo="/practice" label="Back to Practice Hub" className="btn-primary mt-3" />
       </div>
     );
   }
@@ -552,12 +551,11 @@ const PracticeSolve = () => {
       {/* Top Navbar Back & Position */}
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div className="d-flex align-items-center gap-3">
-          <Link
-            to={`/practice${filterSuffix}`}
-            className="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1"
-          >
-            ← Back to Problem List
-          </Link>
+          <BackButton
+            fallbackTo={`/practice${filterSuffix}`}
+            label="Back to Problem List"
+            className="btn-outline-secondary btn-sm rounded-pill px-3 py-1 fw-semibold"
+          />
           <span className="badge bg-light text-dark border">
             {currentPosition} of {totalQuestions}
           </span>

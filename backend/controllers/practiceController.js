@@ -2,7 +2,6 @@ const Question = require("../models/Question");
 const Submission = require("../models/Submission");
 const User = require("../models/User");
 const Bookmark = require("../models/Bookmark");
-const { ensureQuestionsSeeded } = require("../services/practiceSeedService");
 const { executeWithJudge0 } = require("../services/codeExecutionService");
 
 // @desc    Get all questions with filters & user solve status
@@ -10,7 +9,6 @@ const { executeWithJudge0 } = require("../services/codeExecutionService");
 // @access  Public (Optional auth for solved status)
 exports.getQuestions = async (req, res) => {
   try {
-    await ensureQuestionsSeeded();
     const { category, topic, difficulty, company, search } = req.query;
     let query = {};
 

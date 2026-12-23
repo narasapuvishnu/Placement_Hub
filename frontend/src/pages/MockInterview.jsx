@@ -1,9 +1,8 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   Mic,
-  MicOff,
   Volume2,
   VolumeX,
   Square,
@@ -12,24 +11,21 @@ import {
   AlertTriangle,
   ArrowRight,
   Clock,
-  BookOpen,
   Award,
   ChevronRight,
-  RefreshCw,
   Send,
   HelpCircle,
   FileCheck,
   RotateCcw,
   Edit3,
-  Check,
   Video,
   VideoOff,
+  FlipHorizontal,
+  Maximize,
   Bot,
   User,
-  Radio,
-  Play
+  Radio
 } from "lucide-react";
-import { AuthContext } from "../context/AuthContext";
 
 const availableRoles = [
   "Full Stack Developer",
@@ -56,6 +52,8 @@ const availableTopics = [
   "Computer Networks",
   "System Design",
   "HR",
+  "HTML",
+  "CSS",
 ];
 
 const roleTopicDefaults = {
@@ -71,7 +69,6 @@ const roleTopicDefaults = {
 };
 
 const MockInterview = () => {
-  const { user } = useContext(AuthContext);
   const navigate = useNavigate();
 
   // Setup state
@@ -105,10 +102,12 @@ const MockInterview = () => {
 
   // Video & Session Timer state (Internshala Ira-style live video interview)
   const [isCameraOn, setIsCameraOn] = useState(false);
+  const [isMirrored, setIsMirrored] = useState(true);
   const [sessionSecondsLeft, setSessionSecondsLeft] = useState(30 * 60);
   const [showHint, setShowHint] = useState(false);
   const [isSpeakingFeedback, setIsSpeakingFeedback] = useState(false);
   const videoRef = useRef(null);
+  const previewRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const sessionTimerRef = useRef(null);
 
@@ -175,7 +174,7 @@ const MockInterview = () => {
     if (isCameraOn && videoRef.current && mediaStreamRef.current) {
       videoRef.current.srcObject = mediaStreamRef.current;
     }
-  }, [isCameraOn]);
+  }, [isCameraOn, viewState]);
 
   const toggleCamera = async () => {
     if (isCameraOn) {
@@ -189,6 +188,14 @@ const MockInterview = () => {
       setIsCameraOn(false);
     } else {
       try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          setError("Camera preview is unavailable in this browser. You can continue without camera access.");
+          return;
+        }
+        if (!window.isSecureContext && window.location.hostname !== "localhost") {
+          setError("Camera access requires a secure HTTPS connection. You can continue without camera access.");
+          return;
+        }
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
           audio: false,
@@ -200,8 +207,23 @@ const MockInterview = () => {
         setIsCameraOn(true);
       } catch (err) {
         console.warn("Camera could not be accessed:", err);
-        setError("Unable to access camera. Please allow webcam permissions in your browser or proceed with voice only.");
+        if (err.name === "NotAllowedError" || err.name === "SecurityError") {
+          setError("Camera permission was denied. Allow access in browser settings or continue without camera.");
+        } else if (err.name === "NotFoundError" || err.name === "OverconstrainedError") {
+          setError("No compatible camera was found. You can continue without camera access.");
+        } else {
+          setError("Camera could not be started. You can continue without camera access.");
+        }
       }
+    }
+  };
+
+  const togglePreviewFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await previewRef.current?.requestFullscreen();
+    } catch {
+      setError("Fullscreen preview is unavailable in this browser.");
     }
   };
 
@@ -583,6 +605,7 @@ const MockInterview = () => {
               </p>
 
               {error && <div className="alert alert-danger">{error}</div>}
+              {!micSupported && <div className="alert alert-info">Speech recognition is not available in this browser; you can type responses during the interview.</div>}
 
               {/* Dimension 1: Role */}
               <div className="mb-4">
@@ -626,6 +649,53 @@ const MockInterview = () => {
                 </div>
               </div>
 
+              <fieldset className="mb-4">
+                <legend className="form-label small fw-semibold">Focus topics</legend>
+                <div className="d-flex flex-wrap gap-2">
+                  {availableTopics.map((topic) => (
+                    <label key={topic} className={`btn btn-sm ${selectedTopics.includes(topic) ? "btn-primary" : "btn-outline-secondary"}`}>
+                      <input
+                        className="visually-hidden"
+                        type="checkbox"
+                        checked={selectedTopics.includes(topic)}
+                        onChange={() => toggleTopic(topic)}
+                      />
+                      {topic}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <section className="mb-4" aria-label="Camera preview">
+                <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                  <div>
+                    <h2 className="h6 fw-bold mb-0">Camera preview</h2>
+                    <p className="small text-muted mb-0">Optional. Video stays on this device and is not recorded.</p>
+                  </div>
+                  <div className="d-flex gap-2">
+                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={toggleCamera} aria-label={isCameraOn ? "Turn camera off" : "Turn camera on"}>
+                      {isCameraOn ? <VideoOff size={16} /> : <Video size={16} />}
+                    </button>
+                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setIsMirrored((mirrored) => !mirrored)} aria-label={isMirrored ? "Turn mirror off" : "Turn mirror on"} aria-pressed={isMirrored}>
+                      <FlipHorizontal size={16} />
+                    </button>
+                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={togglePreviewFullscreen} aria-label="Toggle fullscreen camera preview">
+                      <Maximize size={16} />
+                    </button>
+                  </div>
+                </div>
+                <div ref={previewRef} className="rounded-3 border bg-dark d-flex align-items-center justify-content-center overflow-hidden" style={{ aspectRatio: "4 / 3", minHeight: "220px", maxHeight: "420px" }}>
+                  {isCameraOn ? (
+                    <video ref={videoRef} autoPlay playsInline muted className={`${isMirrored ? "video-mirror" : ""} w-100 h-100`} style={{ objectFit: "contain" }} />
+                  ) : (
+                    <div className="text-center text-light p-3">
+                      <VideoOff size={24} className="mb-2" />
+                      <p className="small mb-0">Camera off. You can start without it.</p>
+                    </div>
+                  )}
+                </div>
+              </section>
+
               {/* Start Interview Action */}
               <button
                 className="btn btn-primary py-2 px-4 d-flex align-items-center justify-content-center gap-2 fw-semibold w-100"
@@ -641,7 +711,7 @@ const MockInterview = () => {
                 ) : (
                   <>
                     <Mic size={18} />
-                    Start Voice Interview
+                    Start Mock Interview
                     <ArrowRight size={18} />
                   </>
                 )}
@@ -771,12 +841,9 @@ const MockInterview = () => {
               <button
                 className="btn btn-sm btn-outline-danger"
                 type="button"
-                onClick={() => {
-                  stopAllMedia();
-                  setViewState("setup");
-                }}
+                onClick={handleFinishInterview}
               >
-                End Call
+                End Interview
               </button>
             </div>
           </div>
@@ -966,15 +1033,23 @@ const MockInterview = () => {
                         style={{ fontSize: "12px" }}
                         type="button"
                         onClick={toggleCamera}
+                        aria-label={isCameraOn ? "Turn camera off" : "Turn camera on"}
                       >
                         {isCameraOn ? "Turn Camera Off" : "Turn Camera On"}
+                      </button>
+                      <button type="button" className="btn btn-sm btn-outline-secondary p-1 text-light" onClick={() => setIsMirrored((mirrored) => !mirrored)} aria-label={isMirrored ? "Turn mirror off" : "Turn mirror on"} aria-pressed={isMirrored}>
+                        <FlipHorizontal size={15} />
+                      </button>
+                      <button type="button" className="btn btn-sm btn-outline-secondary p-1 text-light" onClick={togglePreviewFullscreen} aria-label="Toggle fullscreen camera preview">
+                        <Maximize size={15} />
                       </button>
                     </div>
 
                     {/* Camera Video Feed / Standby Box */}
                     <div
-                      className="rounded-3 overflow-hidden position-relative mb-3 border border-secondary border-opacity-25 d-flex align-items-center justify-content-center"
-                      style={{ height: "190px", background: "#020617" }}
+                      ref={previewRef}
+                      className="rounded-3 overflow-hidden position-relative mb-3 border border-secondary border-opacity-25 d-flex align-items-center justify-content-center w-100"
+                      style={{ aspectRatio: "4 / 3", minHeight: "220px", maxHeight: "480px", background: "#020617" }}
                     >
                       {isCameraOn ? (
                         <video
@@ -982,8 +1057,8 @@ const MockInterview = () => {
                           autoPlay
                           playsInline
                           muted
-                          className="video-mirror w-100 h-100"
-                          style={{ objectFit: "cover" }}
+                          className={`${isMirrored ? "video-mirror" : ""} w-100 h-100`}
+                          style={{ objectFit: "contain" }}
                         />
                       ) : (
                         <div className="text-center p-3">

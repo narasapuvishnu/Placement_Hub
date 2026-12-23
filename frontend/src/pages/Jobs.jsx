@@ -1,10 +1,22 @@
-import React, { useState, useEffect, useContext } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import React, { useState, useEffect, useContext, useRef } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { AuthContext } from "../context/AuthContext";
 
 const Jobs = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const locationState = useLocation();
+  const [listReturnState] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("placementhub:jobs:return");
+      if (!saved) return null;
+      sessionStorage.removeItem("placementhub:jobs:return");
+      return JSON.parse(saved);
+    } catch {
+      return null;
+    }
+  });
+  const restorePosition = useRef(true);
   const categoryParam = searchParams.get("category") || "RECOMMENDED";
   const filterParam = searchParams.get("filter") || "ALL";
 
@@ -20,10 +32,10 @@ const Jobs = () => {
   const [appliedJobIds, setAppliedJobIds] = useState(new Set());
 
   // Filter states
-  const [search, setSearch] = useState("");
-  const [workMode, setWorkMode] = useState("ALL");
-  const [location, setLocation] = useState("ALL");
-  const [experience, setExperience] = useState("ALL");
+  const [search, setSearch] = useState(listReturnState?.search || "");
+  const [workMode, setWorkMode] = useState(listReturnState?.workMode || "ALL");
+  const [location, setLocation] = useState(listReturnState?.location || "ALL");
+  const [experience, setExperience] = useState(listReturnState?.experience || "ALL");
 
   const { user } = useContext(AuthContext);
 
@@ -104,6 +116,23 @@ const Jobs = () => {
     fetchJobs();
   }, [categoryParam, workMode, location, experience]);
 
+  useEffect(() => {
+    if (!loading && listReturnState && restorePosition.current) {
+      restorePosition.current = false;
+      requestAnimationFrame(() => window.scrollTo(0, Number(listReturnState.scrollY) || 0));
+    }
+  }, [loading, listReturnState]);
+
+  const rememberJobList = () => {
+    sessionStorage.setItem("placementhub:jobs:return", JSON.stringify({
+      scrollY: window.scrollY,
+      search,
+      workMode,
+      location,
+      experience,
+    }));
+  };
+
   // Handle live search submit
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -183,26 +212,21 @@ const Jobs = () => {
         <div className="d-flex align-items-center gap-2">
           <span style={{ fontSize: "1.25rem" }}>⚡</span>
           <div>
-            <strong>Daily Curated Tech Jobs:</strong> Verified listings automatically synced from company career portals (Google, Amazon, Microsoft, Swiggy, Greenhouse, Remotive).
+            <strong>Tech job listings:</strong> Check each role's current details and eligibility on the employer application page.
           </div>
         </div>
-        <div className="d-flex align-items-center gap-2">
-          <button
-            onClick={handleTriggerSync}
-            disabled={syncing}
-            className="btn btn-sm btn-light text-dark fw-bold"
-            title="Auto-fetch latest jobs from career pages"
-          >
-            {syncing ? (
-              <>
-                <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                Updating Jobs...
-              </>
-            ) : (
-              "🔄 Sync Latest Jobs"
-            )}
-          </button>
-        </div>
+        {user?.role === "Admin" && (
+          <div className="d-flex align-items-center gap-2">
+            <button
+              onClick={handleTriggerSync}
+              disabled={syncing}
+              className="btn btn-sm btn-light text-dark fw-bold"
+              title="Fetch available jobs from configured sources"
+            >
+              {syncing ? "Updating Jobs..." : "Sync Latest Jobs"}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* AccioJob Top Category Bar (RECOMMENDED, OFF_CAMPUS, INTERNSHIP, ON_CAMPUS, ALL) */}
@@ -463,10 +487,10 @@ const Jobs = () => {
           </h5>
           <p className="text-muted small mx-auto" style={{ maxWidth: "520px" }}>
             {categoryParam === "RECOMMENDED"
-              ? `No active openings currently match your combination of skills (${(profileSummary?.skills || []).slice(0, 4).join(", ")}) and target roles. We sync career portals daily, or you can update preferences in Resume Studio.`
+              ? `No active openings currently match your combination of skills (${(profileSummary?.skills || []).slice(0, 4).join(", ")}) and target roles. You can update preferences in Resume Studio.`
               : filterParam === "APPLIED"
               ? "Click 'Apply' on any job and it will automatically be tracked in your applied jobs tab."
-              : "Try adjusting your search criteria or hit 'Sync Latest Jobs' to fetch fresh opportunities."}
+              : "Try adjusting your search criteria."}
           </p>
           {categoryParam === "RECOMMENDED" ? (
             <Link to="/resume" className="btn btn-primary btn-sm rounded-pill px-4 fw-semibold mt-2">
@@ -479,11 +503,7 @@ const Jobs = () => {
             >
               Browse all jobs &rarr;
             </button>
-          ) : (
-            <button onClick={handleTriggerSync} className="btn btn-primary btn-sm mt-2">
-              Sync Latest Jobs from Portals
-            </button>
-          )}
+          ) : null}
         </div>
       ) : (
         <div className="accio-jobs-table-card">
@@ -557,6 +577,8 @@ const Jobs = () => {
                         <div className="d-flex align-items-center gap-2 flex-wrap">
                           <Link
                             to={`/jobs/${job._id}`}
+                            state={{ backTo: `${locationState.pathname}${locationState.search}` }}
+                            onClick={rememberJobList}
                             className="fw-bold text-primary text-decoration-none"
                             style={{ fontSize: "0.95rem" }}
                           >
@@ -628,7 +650,7 @@ const Jobs = () => {
                         </div>
                         {job.applyUrl && (
                           <div className="text-muted" style={{ fontSize: "0.72rem" }}>
-                            Official Portal ↗
+                            Application link ↗
                           </div>
                         )}
                       </td>
@@ -639,12 +661,14 @@ const Jobs = () => {
                           <button
                             onClick={(e) => handleApplyClick(job, e)}
                             className={`accio-apply-btn ${isApplied ? "accio-applied-btn" : ""}`}
-                            title={isApplied ? "Applied - Click to re-open portal link" : "Apply directly on official portal"}
+                            title={isApplied ? "Applied - reopen external link" : "Open external application link"}
                           >
                             {isApplied ? "✓ Applied" : "Apply ↗"}
                           </button>
                           <Link
                             to={`/jobs/${job._id}`}
+                            state={{ backTo: `${locationState.pathname}${locationState.search}` }}
+                            onClick={rememberJobList}
                             className="btn btn-outline-secondary btn-sm p-1"
                             title="View Full Job & Eligibility Details"
                           >

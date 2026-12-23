@@ -1,6 +1,7 @@
 import React from "react";
-import { Routes, Route, Navigate, Link } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import BackendStatusBanner from "./components/BackendStatusBanner";
 import PlacementHubChatbot from "./components/PlacementHubChatbot";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -21,11 +22,13 @@ import Resources from "./pages/Resources";
 import ResumeStudio from "./pages/ResumeStudio";
 import MockInterview from "./pages/MockInterview";
 import Admin from "./pages/Admin";
+import NotFound from "./pages/NotFound";
 
 function App() {
   return (
     <div className="d-flex flex-column min-vh-100 w-100 bg-light">
       <Navbar />
+      <BackendStatusBanner />
       <main className="flex-grow-1 w-100">
         <Routes>
           <Route path="/" element={<Home />} />
@@ -48,6 +51,7 @@ function App() {
           <Route path="/resume" element={<ResumeStudio />} />
           <Route path="/mock-interview" element={<MockInterview />} />
           <Route path="/mock-interviews" element={<MockInterview />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <PlacementHubChatbot />
