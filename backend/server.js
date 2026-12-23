@@ -14,6 +14,7 @@ const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:4173",
   "https://placement-hub-kappa-three.vercel.app",
+  "https://placement-hub-rouge-rho.vercel.app",
   process.env.FRONTEND_URL,
 ].filter(Boolean);
 
