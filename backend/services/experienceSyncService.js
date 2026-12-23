@@ -858,15 +858,26 @@ const defaultExperiences = [
 
 let isSeedingExperiences = false;
 
-// Legacy sample reports remain in this module for reference but are never inserted automatically.
+const verifiedExperienceReports = require("../verifiedExperienceReports");
+
 const ensureExperiencesSeeded = async () => {
   return Experience.countDocuments();
 };
 
 const syncInterviewStories = async () => {
+  let inserted = 0;
+  for (const story of verifiedExperienceReports) {
+    const result = await Experience.updateOne(
+      { sourceUrl: story.sourceUrl },
+      { $setOnInsert: story },
+      { upsert: true, runValidators: true }
+    );
+    if (result.upsertedCount) inserted += 1;
+  }
   return {
-    success: false,
-    message: "Story import is disabled until source attribution and moderation are implemented.",
+    success: true,
+    inserted,
+    message: `Imported ${inserted} source-attributed interview stories.`,
   };
 };
 
