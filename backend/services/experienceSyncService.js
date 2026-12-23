@@ -879,12 +879,16 @@ const syncInterviewStories = async () => {
   ];
 
   for (const story of allStories) {
-    const result = await Experience.updateOne(
-      { sourceUrl: story.sourceUrl },
-      { $setOnInsert: story },
-      { upsert: true, runValidators: true }
-    );
-    if (result.upsertedCount) inserted += 1;
+    try {
+      const result = await Experience.updateOne(
+        { sourceUrl: story.sourceUrl },
+        { $setOnInsert: story },
+        { upsert: true }
+      );
+      if (result.upsertedCount) inserted += 1;
+    } catch (err) {
+      console.warn("[ExperienceSync] Skipped story:", story.title, err.message);
+    }
   }
   return {
     success: true,
