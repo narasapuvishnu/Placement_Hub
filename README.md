@@ -2,7 +2,9 @@
 
 PlacementHub is a full-stack placement preparation and personalised job recommendation platform built for engineering students, freshers, and entry-level software engineers.
 
-- **Live Frontend:** [https://placement-hub-kappa-three.vercel.app/](https://placement-hub-kappa-three.vercel.app/)
+- **Live Frontend:** [https://placement-hub-rouge-rho.vercel.app/](https://placement-hub-rouge-rho.vercel.app/)
+- **Live Backend:** [https://placement-hub-z7fl.onrender.com/api/health](https://placement-hub-z7fl.onrender.com/api/health)
+- **No-Signup Interactive Demo:** [https://placement-hub-rouge-rho.vercel.app/sample-demo](https://placement-hub-rouge-rho.vercel.app/sample-demo)
 - **Repository:** [https://github.com/narasapuvishnu/Placement_Hub](https://github.com/narasapuvishnu/Placement_Hub)
 
 ---
@@ -107,5 +109,20 @@ JUDGE0_API_KEY=
 
 ## 🌐 Deployment
 
-- **Frontend (Vercel):** Set root directory to `frontend`, build command `npm run build`, output directory `dist`, and environment variable `VITE_API_BASE_URL=<your-render-backend-url>`.
-- **Backend (Render):** Set root directory to `backend`, build command `npm install`, start command `npm start`, and configure all environment variables from `.env.example`.
+- **Frontend (Vercel):** Set root directory to `frontend`, build command `npm run build`, output directory `dist`, and environment variable `VITE_API_BASE_URL=https://placement-hub-z7fl.onrender.com`.
+- **Backend (Render):** Set root directory to `backend`, build command `npm install`, start command `npm start`, health check `/api/health`, and configure all environment variables from `backend/.env.example` with `FRONTEND_URL=https://placement-hub-rouge-rho.vercel.app`.
+
+---
+
+## 🧪 Running Tests
+
+```bash
+# Backend unit & integration tests
+node --test backend/utils/*.test.js
+
+# Frontend lint & production build
+npm run lint --prefix frontend
+npm run build --prefix frontend
+```
+
+See [docs/PILOT_GUIDE.md](docs/PILOT_GUIDE.md) for the two-week student pilot guide.
