@@ -185,18 +185,19 @@ const forgotPassword = async (req, res) => {
         : "http://localhost:5173");
     const resetUrl = `${frontendUrl.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
 
-    const emailResult = await sendPasswordResetEmail({
-      to: user.email,
-      name: user.name,
-      resetUrl,
-    });
-
-    if (!emailResult?.sent && process.env.NODE_ENV === "production") {
-      console.error("[Auth] Password reset email could not be delivered: RESEND_API_KEY is missing or failed.");
-      return res.status(503).json({
-        success: false,
-        message: "Password reset email service is not configured on the server. Please contact support.",
+    try {
+      const emailResult = await sendPasswordResetEmail({
+        to: user.email,
+        name: user.name,
+        resetUrl,
       });
+
+      if (!emailResult?.sent && process.env.NODE_ENV === "production") {
+        console.error("[Auth] Password reset email not delivered: provider not configured.");
+      }
+    } catch (providerErr) {
+      // Keep neutral public response on provider outage without revealing account existence
+      console.error("[Auth] Password reset provider error:", providerErr.message);
     }
 
     return res.json({ success: true, message: genericMessage });
@@ -222,11 +223,25 @@ const resetPassword = async (req, res) => {
     }
 
     const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+    const salt = await bcrypt.genSalt(12);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
-    const user = await User.findOne({
-      resetPasswordToken: hashedToken,
-      resetPasswordExpires: { $gt: new Date() },
-    });
+    // Atomic single-use token consumption to prevent concurrent reuse
+    const user = await User.findOneAndUpdate(
+      {
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: { $gt: new Date() },
+      },
+      {
+        $set: {
+          password: hashedPassword,
+          resetPasswordToken: null,
+          resetPasswordExpires: null,
+        },
+        $inc: { tokenVersion: 1 },
+      },
+      { new: true }
+    );
 
     if (!user) {
       return res.status(400).json({
@@ -234,13 +249,6 @@ const resetPassword = async (req, res) => {
         message: "This password reset link is invalid or has expired. Please request a new one.",
       });
     }
-
-    const salt = await bcrypt.genSalt(12);
-    user.password = await bcrypt.hash(password, salt);
-    user.resetPasswordToken = null;
-    user.resetPasswordExpires = null;
-    user.tokenVersion = (user.tokenVersion || 0) + 1; // Invalidate all existing sessions
-    await user.save();
 
     return res.json({
       success: true,

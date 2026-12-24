@@ -7,28 +7,49 @@ const jobSchema = new mongoose.Schema(
     companyLogo: { type: String, default: "" },
     description: { type: String, required: true },
     responsibilities: [{ type: String }],
-    location: { type: String, required: true },
+    location: { type: String, default: "Not specified" },
     skills: [{ type: String }],
-    experience: { type: String, required: true }, // e.g., "0-2 years"
-    employmentType: { type: String, required: true }, // e.g., "Full-time", "Internship", "Part-time"
-    salary: { type: String, default: "Not Disclosed" }, // e.g., "₹8 - ₹12 LPA", "₹30,000/month", "$90k - $120k"
-    batchEligible: [{ type: String }], // e.g., ["2024", "2025", "2026", "2027"]
-    degreeEligible: [{ type: String }], // e.g., ["B.Tech", "B.E.", "MCA", "B.Sc", "Any Degree"]
-    workMode: { type: String, enum: ["In-Office", "Remote", "Hybrid"], default: "In-Office" },
+    experience: { type: String, default: "Not specified" },
+    employmentType: { type: String, default: "Not specified" },
+    salary: { type: String, default: "Not specified" },
+    batchEligible: [{ type: String }],
+    degreeEligible: [{ type: String }],
+    workMode: {
+      type: String,
+      enum: ["In-Office", "Remote", "Hybrid", "Not specified"],
+      default: "Not specified",
+    },
     category: {
       type: String,
       enum: ["OFF_CAMPUS", "ON_CAMPUS", "EXCLUSIVE", "INTERNSHIP"],
       default: "OFF_CAMPUS",
     },
+    listingType: {
+      type: String,
+      enum: ["vacancy", "search_page"],
+      default: "vacancy",
+    },
     source: { type: String, default: "PlacementHub" },
     sourceUrl: { type: String },
-    applyUrl: { type: String }, // Direct, actual application link
-    externalId: { type: String, index: true }, // Unique ID from remote source for deduplication
-    deadline: { type: Date },
+    applyUrl: { type: String },
+    canonicalUrl: { type: String, index: true },
+    externalId: { type: String, index: true },
+    sourceJobId: { type: String, index: true },
+    deadline: { type: Date, default: null },
+    deadlineTimezone: { type: String, default: "UTC" },
+    isBatchExplicit: { type: Boolean, default: false },
+    isDegreeExplicit: { type: Boolean, default: false },
+    isExperienceExplicit: { type: Boolean, default: false },
+    isDeadlineExplicit: { type: Boolean, default: false },
+    isSample: { type: Boolean, default: false },
+    needsReview: { type: Boolean, default: false },
+    lastSeenAt: { type: Date, default: null },
+    lastCheckedAt: { type: Date, default: null },
     status: { type: String, enum: ["Open", "Closed"], default: "Open" },
   },
   { timestamps: true }
 );
 
-module.exports = mongoose.model("Job", jobSchema);
+jobSchema.index({ source: 1, sourceJobId: 1 }, { sparse: true });
 
+module.exports = mongoose.model("Job", jobSchema);

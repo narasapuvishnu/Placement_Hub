@@ -49,24 +49,40 @@ const JobDetails = () => {
     }
   }, [user, id]);
 
-  const handleApply = async () => {
+  // Opens external employer site ONLY (never records an application)
+  const handleOpenEmployerSite = () => {
     if (!job) return;
-
-    if (user && !isApplied) {
-      setApplying(true);
-      try {
-        await axios.post(`/api/jobs/${job._id}/apply`);
-        setIsApplied(true);
-      } catch (err) {
-        // Continue to external application link regardless
-      } finally {
-        setApplying(false);
-      }
-    }
-
     const targetUrl = job.applyUrl || job.sourceUrl;
     if (targetUrl) {
       window.open(targetUrl, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  // Explicit user confirmation: "I submitted my application"
+  const handleConfirmApplied = async () => {
+    if (!job || !user) return;
+    setApplying(true);
+    try {
+      await axios.post(`/api/jobs/${job._id}/apply`);
+      setIsApplied(true);
+    } catch {
+      // ignore
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  // Undo application confirmation
+  const handleUndoApplied = async () => {
+    if (!job || !user) return;
+    setApplying(true);
+    try {
+      await axios.delete(`/api/jobs/${job._id}/apply`);
+      setIsApplied(false);
+    } catch {
+      // ignore
+    } finally {
+      setApplying(false);
     }
   };
 

@@ -66,6 +66,12 @@ const buildPasswordResetEmailHtml = ({ name, resetUrl }) => `
 const sendPasswordResetEmail = async ({ to, name, resetUrl }) => {
   const resendApiKey = process.env.RESEND_API_KEY;
   const fromEmail = process.env.EMAIL_FROM || "PlacementHub <onboarding@resend.dev>";
+  const isProd = process.env.NODE_ENV === "production";
+  const isTestingSender = /onboarding@resend\.dev/i.test(fromEmail);
+
+  if (isProd && isTestingSender) {
+    console.warn("[EmailService] Warning: Using Resend testing sender in production.");
+  }
 
   if (resendApiKey) {
     const response = await fetch("https://api.resend.com/emails", {
@@ -83,19 +89,23 @@ const sendPasswordResetEmail = async ({ to, name, resetUrl }) => {
     });
 
     if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`Resend email failed: ${errText}`);
+      throw new Error(`Resend API rejected request with status ${response.status}`);
     }
-    return { sent: true, provider: "resend" };
+
+    const data = await response.json().catch(() => ({}));
+    return {
+      sent: true,
+      provider: "resend",
+      requestId: data?.id || null,
+      testingSender: isTestingSender,
+    };
   }
 
-  // Fallback for local development when RESEND_API_KEY is not configured
-  console.log("==================================================");
-  console.log("[EmailService] Password Reset Link (Dev Mode):");
-  console.log(`To: ${to}`);
-  console.log(`Reset URL: ${resetUrl}`);
-  console.log("==================================================");
-  return { sent: false, provider: "console-dev" };
+  // Local development only: never log reset links, tokens, or emails in production
+  if (!isProd) {
+    console.log(`[EmailService] Dev mode reset link generated for ${to}: ${resetUrl}`);
+  }
+  return { sent: false, provider: "console-dev", testingSender: isTestingSender };
 };
 
 module.exports = { sendPasswordResetEmail, buildPasswordResetEmailHtml };

@@ -76,6 +76,27 @@ const getCandidateMaxExpYears = (expLevel) => {
   return 0; // Fresher
 };
 
+const checkRecommendationReadiness = (profile) => {
+  const missingFields = [];
+  if (!profile || !profile.resumeText || !profile.resumeText.trim()) {
+    missingFields.push("Resume");
+  }
+  if (!profile || !profile.college || !profile.college.trim()) {
+    missingFields.push("College / University");
+  }
+  if (!profile || !Array.isArray(profile.skills) || profile.skills.length === 0) {
+    missingFields.push("Technical Skills");
+  }
+  if (!profile || !Array.isArray(profile.preferredRoles) || profile.preferredRoles.length === 0) {
+    missingFields.push("Target Roles");
+  }
+  return {
+    ready: missingFields.length === 0,
+    missingFields,
+    actionUrl: "/resume",
+  };
+};
+
 const matchJobsToProfile = (openJobs, profile) => {
   const candidateSkills = (profile.skills || []).map((s) => s.trim()).filter(Boolean);
   const candidateRoles = (profile.preferredRoles || []).map((r) => r.toLowerCase().trim()).filter(Boolean);
@@ -222,7 +243,20 @@ const matchJobsToProfile = (openJobs, profile) => {
       matchTier,
       matchedSkills,
       missingSkills: missingSkills.slice(0, 5),
-      eligibilityStatus: batchStatus,
+      eligibilityStatus: batchStatus === "Eligibility needs verification" ? "Check with employer" : batchStatus,
+      scoreBreakdown: {
+        skills: skillScore,
+        role: roleScore,
+        degree: degreeScore,
+        batch: batchScore,
+        experience: expScore,
+        location: locScore,
+      },
+      evidenceSnippets: [
+        ...matchedSkills.slice(0, 3).map((s) => ({ requirement: s, status: "Shown in résumé" })),
+        ...missingSkills.slice(0, 2).map((s) => ({ requirement: s, status: "Not shown in this résumé" })),
+      ],
+      suggestedPracticeTopic: missingSkills[0] || matchedSkills[0] || "DSA",
       recommendationReason: reasons.join(" • "),
     });
   }
@@ -232,6 +266,7 @@ const matchJobsToProfile = (openJobs, profile) => {
 };
 
 module.exports = {
+  checkRecommendationReadiness,
   matchJobsToProfile,
   normalizeSkill,
   normalizeLocation,

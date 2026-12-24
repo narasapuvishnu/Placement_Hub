@@ -56,6 +56,8 @@ app.use("/api/mock-interviews", require("./routes/mockInterviewRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/chatbot", require("./routes/chatbotRoutes"));
+app.use("/api/prep-plan", require("./routes/prepPlanRoutes"));
+app.use("/api/reminders", require("./routes/reminderRoutes"));
 
 const PORT = process.env.PORT || 5000;
 

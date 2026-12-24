@@ -145,16 +145,28 @@ exports.submitSolution = async (req, res) => {
       return res.status(404).json({ msg: "Question not found" });
     }
 
-    const { code, language = "javascript", status = "Accepted" } = req.body;
+    const { code, language = "javascript", selectedOption } = req.body;
 
     // Validate that code is provided and not empty
-    if (!code || !code.trim()) {
+    if ((!code || !code.trim()) && question.category !== "Aptitude" && question.questionType !== "mcq") {
       return res.status(400).json({
         msg: "Cannot submit empty code. Please write your solution before submitting.",
       });
     }
 
-    if (language !== "mcq" && question.category !== "Aptitude") {
+    let serverStatus = "Ungraded";
+    let evaluationMessage = "Saved as ungraded.";
+
+    if (question.category === "Aptitude" || question.questionType === "mcq" || language === "mcq") {
+      const optIdx = typeof selectedOption === "number" ? selectedOption : Number(code);
+      const isCorrect = Number.isInteger(optIdx) && optIdx === question.correctOption;
+      serverStatus = isCorrect ? "Accepted" : "Wrong Answer";
+      evaluationMessage = isCorrect ? "Correct answer." : "Incorrect answer.";
+    } else if (question.category === "System Design" || question.questionType === "system-design" || language === "system-design") {
+      // Design reflections are self-reviewed, never counted as passed code tests
+      serverStatus = "Self-Reviewed";
+      evaluationMessage = "Design reflection saved for self-review.";
+    } else {
       // Check if code is unmodified starter code
       const strip = (s) =>
         (s || "")
@@ -183,7 +195,6 @@ exports.submitSolution = async (req, res) => {
         });
       }
 
-      // Empty function body check
       const emptyFnRegex =
         /(?:function\s*\w*\s*\([^)]*\)|=>|\)\s*\{)\s*\{\s*\}|def\s+\w+\s*\([^)]*\)\s*:\s*(?:pass|\.\.\.)?\s*$/;
       if (emptyFnRegex.test(code.trim())) {
@@ -191,13 +202,28 @@ exports.submitSolution = async (req, res) => {
           msg: "Function body is empty. Please implement the solution before submitting.",
         });
       }
+
+      try {
+        const judgeResult = await executeWithJudge0({ code, language });
+        if (judgeResult.executed) {
+          serverStatus = judgeResult.status === "Accepted" ? "Accepted" : "Wrong Answer";
+          evaluationMessage = judgeResult.status;
+        } else {
+          serverStatus = "Ungraded";
+          evaluationMessage = judgeResult.message || "Code judge not configured; saved as ungraded.";
+        }
+      } catch {
+        serverStatus = "Ungraded";
+        evaluationMessage = "Code judge unavailable; saved as ungraded. You can retry later.";
+      }
     }
 
-    const isAccepted = status === "Accepted";
+    const isAccepted = serverStatus === "Accepted";
 
     const submission = new Submission({
       user: req.user.id,
       question: question._id,
+      status: serverStatus,
       code,
       language,
       status: isAccepted ? "Accepted" : "Wrong Answer",

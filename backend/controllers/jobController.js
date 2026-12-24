@@ -2,6 +2,7 @@ const Job = require("../models/Job");
 const JobApplication = require("../models/JobApplication");
 const { syncExternalJobs } = require("../services/jobSyncService");
 const { matchJobsToProfile } = require("../services/jobMatchingService");
+const { buildActiveJobFilter, isJobActive } = require("../utils/jobAvailability");
 
 // @desc    Get all jobs with rich filtering, search and category breakdown
 // @route   GET /api/jobs
@@ -104,7 +105,7 @@ const getJobById = async (req, res) => {
   }
 };
 
-// @desc    Apply for a job
+// @desc    Confirm application for a job (idempotent: confirming twice creates one record)
 // @route   POST /api/jobs/:id/apply
 // @access  Private
 const applyForJob = async (req, res) => {
@@ -114,24 +115,45 @@ const applyForJob = async (req, res) => {
       return res.status(404).json({ success: false, message: "Job not found" });
     }
 
-    const alreadyApplied = await JobApplication.findOne({
+    const existing = await JobApplication.findOne({
       user: req.user._id,
       job: job._id,
     });
 
-    if (alreadyApplied) {
-      return res.status(400).json({ success: false, message: "Already applied" });
+    if (existing) {
+      if (existing.status !== "Applied" || !existing.confirmedByUser) {
+        existing.status = "Applied";
+        existing.confirmedByUser = true;
+        await existing.save();
+      }
+      return res.json({ success: true, data: existing, alreadyConfirmed: true });
     }
 
     const application = await JobApplication.create({
       user: req.user._id,
       job: job._id,
       status: "Applied",
+      confirmedByUser: true,
     });
 
     res.status(201).json({ success: true, data: application });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Undo confirmed job application
+// @route   DELETE /api/jobs/:id/apply
+// @access  Private
+const undoApplyForJob = async (req, res) => {
+  try {
+    await JobApplication.findOneAndDelete({
+      user: req.user._id,
+      job: req.params.id,
+    });
+    return res.json({ success: true, message: "Application confirmation removed." });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -271,6 +293,7 @@ module.exports = {
   getJobById,
   getRecommendedJobs,
   applyForJob,
+  undoApplyForJob,
   createJob,
   getMyApplications,
   getAllApplications,

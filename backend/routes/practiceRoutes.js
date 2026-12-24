@@ -10,6 +10,27 @@ const { protect, optionalAuth } = require("../middleware/authMiddleware");
 const Bookmark = require("../models/Bookmark");
 
 router.get("/", optionalAuth, getQuestions);
+router.get("/summary", async (req, res) => {
+  try {
+    const Question = require("../models/Question");
+    const counts = await Question.aggregate([
+      { $group: { _id: "$category", count: { $sum: 1 } } },
+    ]);
+    const byCategory = counts.reduce((acc, row) => {
+      acc[row._id] = row.count;
+      return acc;
+    }, {});
+    const total = counts.reduce((sum, row) => sum + row.count, 0);
+    res.json({
+      success: true,
+      total,
+      byCategory,
+      judgeConfigured: Boolean(process.env.JUDGE0_API_URL),
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
 router.get("/stats", protect, getUserStats);
 router.get("/bookmarks", protect, async (req, res) => {
   try {
