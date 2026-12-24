@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import axios from "axios";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./index.css";
+import "./styles/theme.css";
 
 // Configure Axios base URL for both local dev and production deployment (Vercel / Render / Railway)
 axios.defaults.baseURL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";

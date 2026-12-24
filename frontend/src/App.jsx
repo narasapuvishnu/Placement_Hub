@@ -1,9 +1,7 @@
 import React, { Suspense, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import Navbar from "./components/Navbar";
-import BackendStatusBanner from "./components/BackendStatusBanner";
+import AppShell from "./components/AppShell";
 import PlacementHubChatbot from "./components/PlacementHubChatbot";
-import MobileBottomNav from "./components/MobileBottomNav";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -28,19 +26,16 @@ const Admin = lazy(() => import("./pages/Admin"));
 
 function App() {
   return (
-    <div className="d-flex flex-column min-vh-100 w-100 bg-light pb-5 pb-md-0">
-      <Navbar />
-      <BackendStatusBanner />
-      <main className="flex-grow-1 w-100">
-        <Suspense
-          fallback={
-            <div className="container py-5 text-center text-muted">
-              <div className="spinner-border spinner-border-sm me-2" role="status" />
-              Loading page...
-            </div>
-          }
-        >
-          <Routes>
+    <AppShell>
+      <Suspense
+        fallback={
+          <div className="container py-5 text-center text-muted">
+            <div className="spinner-border spinner-border-sm me-2" role="status" />
+            Loading page...
+          </div>
+        }
+      >
+        <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/sample-demo" element={<SampleDemo />} />
             <Route path="/login" element={<Login />} />
@@ -64,11 +59,9 @@ function App() {
             <Route path="/mock-interviews" element={<MockInterview />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
-        </Suspense>
-      </main>
-      <MobileBottomNav />
+      </Suspense>
       <PlacementHubChatbot />
-    </div>
+    </AppShell>
   );
 }
 
