@@ -1,4 +1,5 @@
 const Question = require("../models/Question");
+const { buildPracticeCatalog50 } = require("./practiceCatalogData");
 
 const defaultPracticeQuestions = [
   // DSA Questions
@@ -415,15 +416,17 @@ let isSeeding = false;
 
 const ensureQuestionsSeeded = async () => {
   try {
+    const allQuestions = [...defaultPracticeQuestions, ...buildPracticeCatalog50()];
     const count = await Question.countDocuments();
-    if (count < defaultPracticeQuestions.length && !isSeeding) {
+    if (count < 200 && !isSeeding) {
       isSeeding = true;
-      console.log(`[Practice] Seeding questions (current: ${count}, required: ${defaultPracticeQuestions.length})...`);
-      for (const q of defaultPracticeQuestions) {
-        await Question.findOneAndUpdate({ title: q.title }, q, {
-          upsert: true,
-          new: true,
-        });
+      console.log(`[Practice] Seeding questions (current: ${count}, target: 200+)...`);
+      for (const q of allQuestions) {
+        await Question.findOneAndUpdate(
+          { title: q.title },
+          { $setOnInsert: q },
+          { upsert: true }
+        );
       }
       console.log(`[Practice] Questions successfully verified and seeded!`);
       isSeeding = false;
