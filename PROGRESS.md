@@ -12,7 +12,8 @@
 - [ ] Refine `Home.jsx`, `Dashboard.jsx`, `Practice.jsx`, `Companies.jsx`, `Resources.jsx` to match design system
 
 ## Phase 3: Practice Hub Expansion (50+ per category target)
-- [ ] Expand DSA, SQL, Aptitude, and System Design seeders (idempotent, non-destructive)
+- [x] Created `practiceCatalogData.js` with 200 unique problems (50 DSA, 50 SQL, 50 Aptitude, 50 System Design)
+- [x] Added `practiceCatalog.test.js` verifying >= 50 unique problems per category with 0 duplicates
 
 ## Phase 4: Companies, Interview Stories & Resources
 - [ ] Enrich company roadmaps, interview stories, and verified resources
