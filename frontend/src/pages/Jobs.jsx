@@ -311,33 +311,33 @@ const Jobs = () => {
 
       {/* Recommendation Header Banner (Shown when category is RECOMMENDED) */}
       {categoryParam === "RECOMMENDED" && (
-        <div className="accio-recommendation-banner">
+        <div className="ph-hero-panel mb-4 shadow-sm">
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
-              <div className="d-flex align-items-center gap-2 mb-1">
-                <span className="badge bg-white text-dark fw-bold px-2 py-1 rounded-pill">
-                  🎯 Personalised Jobs
+              <div className="d-flex align-items-center gap-2 mb-2">
+                <span className="ph-pill" style={{ background: "rgba(142,240,207,0.18)", color: "#8ef0cf" }}>
+                  Personalised Jobs
                 </span>
                 {hasProfile && isComplete ? (
-                  <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill">
-                    Profile Verified ({profileSummary?.skillsCount || 0} skills detected)
+                  <span className="ph-pill" style={{ background: "rgba(255,255,255,0.16)", color: "#ffffff" }}>
+                    Profile Verified ({profileSummary?.skillsCount || 0} skills)
                   </span>
                 ) : (
-                  <span className="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill">
+                  <span className="ph-pill" style={{ background: "#fff2d9", color: "#874d07" }}>
                     Profile Incomplete
                   </span>
                 )}
               </div>
-              <h5 className="fw-bold mb-1">Personalised Jobs Matching Your Profile</h5>
-              <p className="mb-0 small opacity-90">
+              <h2 className="h4 fw-bold text-white mb-1">Personalised Jobs Matching Your Résumé</h2>
+              <p className="mb-0 small" style={{ color: "#dcf1ed", maxWidth: "600px" }}>
                 {hasProfile && isComplete
                   ? `Ranked using your verified skills (${(profileSummary?.skills || []).slice(0, 5).join(", ")}), target roles (${(profileSummary?.preferredRoles || []).join(", ") || "Tech Stack"}), and eligibility.`
-                  : "We match opportunities directly against your verified profile details. Complete your profile to unlock personalised job recommendations."}
+                  : "Opportunities are matched strictly against your uploaded résumé and verified profile details."}
               </p>
             </div>
             <div>
-              <Link to="/resume" className="btn btn-light fw-bold btn-sm rounded-pill px-3 shadow-sm text-primary">
-                📄 {hasProfile && isComplete ? "Update Profile & Resume" : "Complete Profile in Resume Studio"}
+              <Link to="/resume" className="ph-btn-mint">
+                {hasProfile && isComplete ? "Update Profile & Résumé →" : "Complete Profile in Resume Studio →"}
               </Link>
             </div>
           </div>
