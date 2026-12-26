@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -14,6 +14,8 @@ import {
   LogOut,
   GraduationCap,
   ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 import Navbar from "./Navbar";
@@ -37,6 +39,17 @@ const AppShell = ({ children }) => {
   const { user, logout } = useContext(AuthContext);
   const location = useLocation();
   const navigate = useNavigate();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem("ph_sidebar_collapsed") === "true"
+  );
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem("ph_sidebar_collapsed", String(next));
+      return next;
+    });
+  };
 
   // Logged-out users see the clean public navbar layout
   if (!user) {
@@ -84,15 +97,17 @@ const AppShell = ({ children }) => {
   };
 
   return (
-    <div className="ph-shell">
+    <div className={`ph-shell ${sidebarCollapsed ? "ph-collapsed" : ""}`}>
       {/* Desktop Navy Sidebar */}
       <aside className="ph-sidebar" aria-label="Primary sidebar">
-        <Link to="/dashboard" className="ph-brand">
-          <GraduationCap size={26} style={{ color: "var(--ph-sage)" }} />
-          <span>
-            Placement<em>Hub</em>
-          </span>
-        </Link>
+        <div className="d-flex align-items-center justify-content-between">
+          <Link to="/dashboard" className="ph-brand" title="PlacementHub">
+            <GraduationCap size={26} style={{ color: "var(--ph-sage)" }} />
+            <span>
+              Placement<em>Hub</em>
+            </span>
+          </Link>
+        </div>
 
         <div className="ph-nav-label">My preparation</div>
         <nav className="ph-nav-col" aria-label="Main navigation">
@@ -130,8 +145,8 @@ const AppShell = ({ children }) => {
         </nav>
 
         <div className="ph-student-box">
-          <div className="ph-avatar">{initials}</div>
-          <div className="flex-grow-1 min-w-0">
+          <div className="ph-avatar" title={user.name}>{initials}</div>
+          <div className="ph-student-info flex-grow-1 min-w-0">
             <div className="fw-semibold text-white small text-truncate">{user.name}</div>
             <div className="text-white-50 text-truncate" style={{ fontSize: "11px" }}>
               {user.email}
@@ -153,6 +168,15 @@ const AppShell = ({ children }) => {
       <div className="ph-main">
         <header className="ph-topbar">
           <div className="d-flex align-items-center gap-2 small">
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              className="btn btn-sm btn-outline-secondary d-none d-md-inline-flex align-items-center justify-content-center p-1 rounded-2"
+              title={sidebarCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            </button>
             <span className="d-none d-md-inline text-muted">PlacementHub</span>
             <ChevronRight size={14} className="d-none d-md-inline text-muted" />
             <Link to="/dashboard" className="d-md-none text-decoration-none fw-bold text-dark d-flex align-items-center gap-1">
