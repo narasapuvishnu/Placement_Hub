@@ -69,34 +69,34 @@ const Dashboard = () => {
   return (
     <div className="container py-4">
       {error && <div className="alert alert-warning" role="status">Some dashboard data could not be refreshed.</div>}
-      {/* Welcome Banner */}
-      <div className="p-4 p-md-5 mb-4 rounded-4 bg-white border shadow-sm">
-        <div className="d-flex flex-wrap justify-content-between align-items-center">
+      {/* Today's Preparation Hero Panel */}
+      <div className="ph-hero-panel mb-4 shadow-sm">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
           <div>
-            <div className="d-flex align-items-center gap-2 mb-1">
-              <span className="badge bg-light text-dark border px-3 py-1 rounded-pill fw-semibold">
-                Student Placement Portal
+            <div className="d-flex align-items-center gap-2 mb-2">
+              <span className="ph-pill" style={{ background: "rgba(142,240,207,0.18)", color: "#8ef0cf" }}>
+                Your plan for today
               </span>
-              <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-1 rounded-pill fw-bold">
-                🔥 {streak} Day Streak
+              <span className="ph-pill" style={{ background: "rgba(255,255,255,0.14)", color: "#ffffff" }}>
+                {streak} Day Streak
               </span>
             </div>
-            <h1 className="h2 fw-bold text-dark mb-1">
-              Welcome, {user?.name || "Student"}
+            <h1 className="h2 fw-bold text-white mb-1">
+              Welcome back, {user?.name || "Student"}
             </h1>
-            <p className="text-muted mb-0">
-              Here is your comprehensive preparation hub, streak tracker, and real-time activity metrics.
+            <p className="mb-0" style={{ color: "#dcf1ed", maxWidth: "560px" }}>
+              Focus on one high-impact step today: solve a targeted problem, review your resume evidence, or practice a mock interview.
             </p>
           </div>
-          <div className="mt-3 mt-md-0 d-flex flex-wrap gap-2">
-            <Link to="/practice" className="btn btn-primary rounded-pill px-4 fw-semibold">
-              ⚡ Practice DSA
+          <div className="d-flex flex-wrap gap-2">
+            <Link to="/practice" className="ph-btn-mint">
+              Start Practice Hub →
             </Link>
-            <Link to="/mock-interview" className="btn btn-outline-primary rounded-pill px-4 fw-semibold">
-              🎙️ AI Mock Interview
+            <Link to="/mock-interview" className="btn btn-outline-light rounded-3 px-3 fw-semibold" style={{ minHeight: "44px", display: "inline-flex", alignItems: "center" }}>
+              AI Mock Interview
             </Link>
-            <Link to="/jobs" className="btn btn-outline-dark rounded-pill px-4 fw-semibold">
-              💼 Browse Jobs
+            <Link to="/jobs?category=RECOMMENDED" className="btn btn-outline-light rounded-3 px-3 fw-semibold" style={{ minHeight: "44px", display: "inline-flex", alignItems: "center" }}>
+              Personalised Jobs
             </Link>
           </div>
         </div>
