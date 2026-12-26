@@ -130,7 +130,22 @@ body {
 }
 
 .ph-sidebar {
-  transition: width 0.2s ease, padding 0.2s ease;
+  transition: width 0.12s ease, padding 0.15s ease;
+}
+
+.ph-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s;
+}
+
+.ph-resize-handle:hover {
+  background: rgba(142, 240, 207, 0.35);
 }
 
 .ph-shell.ph-collapsed .ph-sidebar {

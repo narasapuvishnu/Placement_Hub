@@ -42,6 +42,10 @@ const AppShell = ({ children }) => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem("ph_sidebar_collapsed") === "true"
   );
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = Number(localStorage.getItem("ph_sidebar_width"));
+    return saved >= 180 && saved <= 360 ? saved : 226;
+  });
 
   const toggleSidebar = () => {
     setSidebarCollapsed((prev) => {
@@ -49,6 +53,28 @@ const AppShell = ({ children }) => {
       localStorage.setItem("ph_sidebar_collapsed", String(next));
       return next;
     });
+  };
+
+  const handleResizeStart = (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sidebarCollapsed ? 74 : sidebarWidth;
+
+    const onMouseMove = (moveEvent) => {
+      const nextWidth = Math.min(360, Math.max(180, startWidth + (moveEvent.clientX - startX)));
+      setSidebarCollapsed(false);
+      setSidebarWidth(nextWidth);
+      localStorage.setItem("ph_sidebar_collapsed", "false");
+      localStorage.setItem("ph_sidebar_width", String(nextWidth));
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
   };
 
   // Logged-out users see the clean public navbar layout
@@ -99,7 +125,11 @@ const AppShell = ({ children }) => {
   return (
     <div className={`ph-shell ${sidebarCollapsed ? "ph-collapsed" : ""}`}>
       {/* Desktop Navy Sidebar */}
-      <aside className="ph-sidebar" aria-label="Primary sidebar">
+      <aside
+        className="ph-sidebar"
+        aria-label="Primary sidebar"
+        style={!sidebarCollapsed ? { width: `${sidebarWidth}px` } : undefined}
+      >
         <div className="d-flex align-items-center justify-content-between">
           <Link to="/dashboard" className="ph-brand" title="PlacementHub">
             <GraduationCap size={26} style={{ color: "var(--ph-sage)" }} />
@@ -162,10 +192,20 @@ const AppShell = ({ children }) => {
             <LogOut size={16} />
           </button>
         </div>
+        <div
+          className="ph-resize-handle"
+          onMouseDown={handleResizeStart}
+          title="Drag to resize sidebar"
+          role="separator"
+          aria-orientation="vertical"
+        />
       </aside>
 
       {/* Main Content Area */}
-      <div className="ph-main">
+      <div
+        className="ph-main"
+        style={!sidebarCollapsed ? { marginLeft: `${sidebarWidth}px` } : undefined}
+      >
         <header className="ph-topbar">
           <div className="d-flex align-items-center gap-2 small">
             <button
