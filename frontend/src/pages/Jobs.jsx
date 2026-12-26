@@ -309,8 +309,8 @@ const Jobs = () => {
         </div>
       </div>
 
-      {/* Recommendation Header Banner (Shown when category is RECOMMENDED) */}
-      {categoryParam === "RECOMMENDED" && (
+      {/* Recommendation Header Banner (Shown only when profile is complete) */}
+      {categoryParam === "RECOMMENDED" && hasProfile && isComplete && (
         <div className="ph-hero-panel mb-4 shadow-sm">
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
