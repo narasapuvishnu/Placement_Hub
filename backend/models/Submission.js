@@ -22,8 +22,8 @@ const SubmissionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["Accepted", "Wrong Answer", "Attempted"],
-      default: "Accepted",
+      enum: ["Accepted", "Wrong Answer", "Attempted", "Ungraded", "Self-Reviewed"],
+      default: "Ungraded",
     },
     executionTimeMs: {
       type: Number,

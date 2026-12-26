@@ -1,5 +1,6 @@
 const Groq = require("groq-sdk");
 const Profile = require("../models/Profile");
+const { getChatbotOfflineFallback } = require("../utils/interviewRubric");
 
 const SYSTEM_PROMPT = `You are "PlacementHub AI", a helpful, accurate placement preparation assistant for engineering students and freshers.
 Your capabilities:
@@ -24,11 +25,12 @@ exports.chatWithAI = async (req, res) => {
 
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
+      const fb = getChatbotOfflineFallback(message);
       return res.json({
         success: true,
         fallback: true,
-        reply:
-          "PlacementHub AI is currently in offline mode because `GROQ_API_KEY` is not configured on the server. You can still use Practice Hub, Personalised Jobs, and Resume Studio normally!",
+        label: fb.label,
+        reply: fb.reply,
       });
     }
 
@@ -70,11 +72,12 @@ exports.chatWithAI = async (req, res) => {
     return res.json({ success: true, reply });
   } catch (error) {
     console.error("PlacementHub AI error:", error.message);
+    const fb = getChatbotOfflineFallback(req.body?.message || "");
     return res.json({
       success: true,
       fallback: true,
-      reply:
-        "PlacementHub AI is temporarily unavailable. Please try again in a moment.",
+      label: fb.label,
+      reply: fb.reply,
     });
   }
 };

@@ -223,11 +223,10 @@ exports.submitSolution = async (req, res) => {
     const submission = new Submission({
       user: req.user.id,
       question: question._id,
-      status: serverStatus,
       code,
       language,
-      status: isAccepted ? "Accepted" : "Wrong Answer",
-      executionTimeMs: Math.floor(Math.random() * 50) + 20,
+      status: serverStatus,
+      executionTimeMs: null,
     });
 
     await submission.save();
